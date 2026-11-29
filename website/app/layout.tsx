@@ -1,9 +1,17 @@
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
+import { Plus_Jakarta_Sans } from 'next/font/google';
+import { FAQS, SITE_URL, SUPPORT_EMAIL } from '../lib/siteConfig';
 import './globals.css';
 
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  display: 'swap',
+  variable: '--font-jakarta',
+});
+
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://medikto.com';
 
 export const viewport: Viewport = {
   themeColor: '#006591',
@@ -13,23 +21,20 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'Medikto — Patient-Centric Health & Medication Management Platform',
+  title: 'Medikto — Medication Reminders, Vitals & Family Care',
   description:
-    'Effortlessly organize daily medication schedules, verify doses with selfie proof, log vital health readings, store clinical documents, and connect family caregivers.',
+    'Daily pill alarms, selfie dose confirmation, blood pressure and sugar tracking, and real-time updates for family caregivers and partner hospitals.',
   keywords: [
-    'medication management',
-    'pill reminder app',
-    'dose verification',
-    'patient health app',
-    'senior healthcare',
-    'caregiver alerts',
-    'vitals tracker',
+    'medication reminder app',
+    'pill tracker India',
+    'senior medication management',
+    'selfie dose verification',
+    'family caregiver health app',
     'blood pressure log',
-    'blood sugar monitoring',
-    'medical document locker',
-    'hospital prescription sync',
+    'blood sugar tracker',
+    'prescription vault',
+    'hospital patient adherence portal',
     'Medikto',
-    'Medikto health',
   ],
   authors: [{ name: 'Medikto Health Technologies Inc.' }],
   creator: 'Medikto',
@@ -39,17 +44,17 @@ export const metadata: Metadata = {
     canonical: '/',
   },
   openGraph: {
-    title: 'Medikto — Patient-Centric Health & Medication Platform',
+    title: 'Medikto — Never Wonder If They Took Their Medicine',
     description:
-      'Empowering patients, seniors, and family caregivers with automated pill alarms, selfie dose verification, live vitals tracking, and doctor summary reports.',
+      'Clear daily pill alarms, optional selfie dose proof, vitals tracking, and connected caregiver & hospital oversight.',
     url: SITE_URL,
     siteName: 'Medikto',
     images: [
       {
-        url: '/images/medikto_logo.png',
+        url: '/opengraph-image',
         width: 1200,
         height: 630,
-        alt: 'Medikto Health Platform Logo',
+        alt: 'Medikto — Medication Management & Family Care Platform',
       },
     ],
     locale: 'en_US',
@@ -57,10 +62,10 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Medikto — Patient-Centric Health & Medication Platform',
+    title: 'Medikto — Medication Reminders, Vitals & Family Care',
     description:
-      'Organize daily medications, verify dose intake, track vital health readings, and sync with family caregivers effortlessly.',
-    images: ['/images/medikto_logo.png'],
+      'Clear daily pill alarms, optional selfie dose proof, vitals tracking, and real-time caregiver updates.',
+    images: ['/opengraph-image'],
   },
   icons: {
     icon: [
@@ -78,7 +83,6 @@ export const metadata: Metadata = {
   },
 };
 
-// Rich Structured Data (JSON-LD) for Google Search Engine Optimization
 const structuredData = {
   '@context': 'https://schema.org',
   '@graph': [
@@ -87,7 +91,7 @@ const structuredData = {
       '@id': `${SITE_URL}/#website`,
       url: SITE_URL,
       name: 'Medikto',
-      description: 'Patient-Centric Health & Medication Management Platform',
+      description: 'Medication reminders, vitals logging, and connected family & hospital care.',
       publisher: {
         '@id': `${SITE_URL}/#organization`,
       },
@@ -100,9 +104,8 @@ const structuredData = {
       logo: `${SITE_URL}/images/medikto_logo.png`,
       contactPoint: {
         '@type': 'ContactPoint',
-        telephone: '+91-800-MEDIKTO',
         contactType: 'customer support',
-        email: 'info@medikto.com',
+        email: SUPPORT_EMAIL,
       },
     },
     {
@@ -112,7 +115,7 @@ const structuredData = {
       operatingSystem: 'Android, iOS',
       applicationCategory: 'HealthApplication',
       description:
-        'Medication reminder, selfie dose confirmation, health vitals monitoring, and caregiver alerts.',
+        'Daily medication alarm, selfie dose confirmation, vitals monitoring, and caregiver alerts.',
       offers: {
         '@type': 'Offer',
         price: '0',
@@ -126,56 +129,22 @@ const structuredData = {
       '@type': 'MedicalWebPage',
       '@id': `${SITE_URL}/#webpage`,
       url: SITE_URL,
-      name: 'Medikto — Patient-Centric Health & Medication Platform',
+      name: 'Medikto — Medication Reminders, Vitals & Family Care',
       description:
-        'Patient-centric medication adherence and vitals tracking application for patients, seniors, and family caregivers.',
+        'Patient-centric medication adherence and vitals tracking for patients, older adults, family caregivers, and partner clinics.',
       medicalAudience: ['Patient', 'Caregiver', 'Senior', 'Clinician'],
     },
     {
       '@type': 'FAQPage',
-      '@id': 'https://medikto.health/#faq',
-      mainEntity: [
-        {
-          '@type': 'Question',
-          name: 'What is Medikto?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'Medikto is a patient-centric mobile health application that helps patients and seniors manage daily medication schedules, verify dose intake, track blood pressure and sugar vitals, and keep family caregivers automatically updated.',
-          },
+      '@id': `${SITE_URL}/#faq`,
+      mainEntity: FAQS.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.answer,
         },
-        {
-          '@type': 'Question',
-          name: 'How does dose verification work?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'When medication is due, Medikto sounds an alarm. Patients take their medicine and tap Confirm (with optional selfie proof) to verify their dose and keep their health streak intact.',
-          },
-        },
-        {
-          '@type': 'Question',
-          name: 'How do family caregivers receive alerts?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'When a patient confirms or misses a scheduled dose, connected family caregivers receive real-time notifications and status updates.',
-          },
-        },
-        {
-          '@type': 'Question',
-          name: 'How do I connect to a partnered hospital or doctor?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'Patients can connect to partner hospitals using a secure 5-minute verified OTP to automatically sync digital prescriptions and medication plans.',
-          },
-        },
-        {
-          '@type': 'Question',
-          name: 'Is the Medikto app free for patients?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'Yes, the Medikto mobile app is free to download for patients and family caregivers.',
-          },
-        },
-      ],
+      })),
     },
   ],
 };
@@ -186,23 +155,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="scroll-smooth">
+    <html lang="en" className={`${plusJakarta.variable} scroll-smooth`}>
       <head>
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
-        />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700;800;900&display=swap"
-        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
       </head>
-      <body className="antialiased font-sans text-slate-900 bg-[#f8f9ff] selection:bg-cyan-500 selection:text-white">
-        {/* Google Analytics 4 (GA4) Tag */}
+      <body className="antialiased font-sans text-[#0F172A] bg-[#FBFBF9] selection:bg-[#006591]/15 selection:text-[#006591]">
         {GA_ID && (
           <>
             <Script

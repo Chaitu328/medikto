@@ -4,57 +4,84 @@
 
 @layer base {
   :root {
-    --background: #f8f9ff;
-    --foreground: #0b1c30;
+    --background: #FBFBF9;
+    --foreground: #0F172A;
+    --surface: #FFFFFF;
+    --muted: #F3F5F8;
+    --brand-teal: #006591;
+    --brand-sage: #0F766E;
+    --border-hairline: #E2E8F0;
   }
 
   html {
     scroll-behavior: smooth;
+    font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
   }
 
   body {
     background-color: var(--background);
     color: var(--foreground);
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
     margin: 0;
     padding: 0;
     overflow-x: hidden;
   }
 }
 
-/* Material Symbols Outlined Icon Styling */
-.material-symbols-outlined {
-  font-family: 'Material Symbols Outlined', sans-serif;
-  font-weight: normal;
-  font-style: normal;
-  font-size: 24px;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline-block;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  -webkit-font-feature-settings: 'liga';
-  -webkit-font-smoothing: antialiased;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+
+  .animate-fadeIn {
+    animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 }
 
-.animate-fadeIn {
-  animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+/* Native <details> FAQ Accordion (modern-web-guidance compliant) */
+.faq-accordion summary {
+  list-style: none;
+  cursor: pointer;
 }
 
-/* Senior High Contrast Boosting */
-.contrast-125 {
-  filter: contrast(1.15);
+.faq-accordion summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-accordion .faq-chevron {
+  transform: rotate(-90deg);
+}
+
+.faq-accordion details[open] > summary .faq-chevron {
+  transform: rotate(0deg);
+}
+
+.faq-accordion details::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.faq-accordion details:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .faq-accordion .faq-chevron {
+    transition: transform 0.2s ease-out;
+  }
+
+  .faq-accordion details::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.28s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
 }

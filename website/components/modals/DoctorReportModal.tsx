@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import { AlertTriangle, ClipboardList, Download, Printer, X } from 'lucide-react';
 import { PatientProfile, Medication, VitalMetric } from '../../lib/types';
 
 interface Props {
@@ -23,19 +24,21 @@ export const DoctorReportModal: React.FC<Props> = ({ isOpen, onClose, patient, m
         <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-6">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-[#c9e6ff] text-[#006591] flex items-center justify-center">
-              <span className="material-symbols-outlined text-[26px]">assignment</span>
+              <ClipboardList className="w-6 h-6" aria-hidden="true" />
             </div>
             <div>
               <h3 className="text-xl font-bold text-slate-900">30-Day Clinical Adherence & Vitals Summary</h3>
-              <p className="text-xs text-slate-500">Official Physician-Ready PDF Export • HIPAA Telemetry Standard</p>
+              <p className="text-xs text-slate-500">Official Physician-Ready PDF Export</p>
             </div>
           </div>
           <button 
             id="close-doctor-report"
+            type="button"
             onClick={onClose}
+            aria-label="Close doctor report modal"
             className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center transition-colors"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -130,7 +133,7 @@ export const DoctorReportModal: React.FC<Props> = ({ isOpen, onClose, patient, m
 
           {/* Known Allergies & Clinical Flags */}
           <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 flex items-start gap-2.5 text-xs text-amber-900">
-            <span className="material-symbols-outlined text-amber-600 text-[18px] shrink-0 mt-0.5">warning</span>
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <span className="font-bold block">Patient Allergy Flag:</span>
               <span>{patient.allergies.join(' • ')} — No adverse events recorded during the past reporting cycle.</span>
@@ -157,21 +160,23 @@ export const DoctorReportModal: React.FC<Props> = ({ isOpen, onClose, patient, m
             Close
           </button>
           <button
+            type="button"
             onClick={() => {
               window.print();
             }}
             className="px-5 py-2.5 rounded-full bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm shadow transition-all flex items-center gap-1.5"
           >
-            <span className="material-symbols-outlined text-[18px]">print</span> Print Summary
+            <Printer className="w-4 h-4" aria-hidden="true" /> Print Summary
           </button>
           <button
+            type="button"
             onClick={() => {
-              alert('Exporting encrypted Doctor Summary PDF with clinical digital signature.');
+              window.print();
               onClose();
             }}
-            className="px-6 py-2.5 rounded-full bg-[#0ea5e9] hover:bg-[#0284c7] text-white font-bold text-sm shadow-md transition-all flex items-center gap-1.5"
+            className="px-6 py-2.5 rounded-full bg-[#006591] hover:bg-[#004E70] text-white font-bold text-sm shadow-md transition-all flex items-center gap-1.5"
           >
-            <span className="material-symbols-outlined text-[18px]">download</span> Download Clinical PDF
+            <Download className="w-4 h-4" aria-hidden="true" /> Save / Export PDF
           </button>
         </div>
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import React from 'react';
+import { Calendar, Flame, X } from 'lucide-react';
 
 interface Props {
   isOpen: boolean;
@@ -35,7 +36,7 @@ export const MonthlyCalendarModal: React.FC<Props> = ({ isOpen, onClose, streakD
         <div className="flex items-center justify-between pb-4 border-b border-slate-800 mb-6">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-cyan-950 text-cyan-400 flex items-center justify-center">
-              <span className="material-symbols-outlined text-[24px]">calendar_month</span>
+              <Calendar className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
               <h3 className="text-xl font-bold text-white">Monthly Adherence Log</h3>
@@ -44,17 +45,19 @@ export const MonthlyCalendarModal: React.FC<Props> = ({ isOpen, onClose, streakD
           </div>
           <button 
             id="close-calendar"
+            type="button"
             onClick={onClose}
+            aria-label="Close calendar modal"
             className="w-8 h-8 rounded-full bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition-colors"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Streak highlight */}
         <div className="p-4 rounded-2xl bg-slate-900/90 border border-cyan-500/20 mb-6 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="material-symbols-outlined text-amber-400 text-[28px]">local_fire_department</span>
+            <Flame className="w-7 h-7 text-amber-400 shrink-0" aria-hidden="true" />
             <div>
               <span className="text-xs font-bold text-cyan-300 uppercase block">Active Adherence Streak</span>
               <p className="text-base font-extrabold text-white">{streakDays} Consecutive Days Without A Missed Dose</p>

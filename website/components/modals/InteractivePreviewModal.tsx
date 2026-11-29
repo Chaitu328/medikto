@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from 'react';
+import { PlayCircle, X } from 'lucide-react';
 
 interface Props {
   isOpen: boolean;
@@ -58,7 +59,7 @@ export const InteractivePreviewModal: React.FC<Props> = ({ isOpen, onClose }) =>
         <div className="flex items-center justify-between px-5 py-3.5 sm:px-6 sm:py-4 border-b border-slate-800/80 bg-[#060c16]">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-cyan-500/20 text-cyan-400 flex items-center justify-center ring-1 ring-cyan-500/30">
-              <span className="material-symbols-outlined text-[20px] sm:text-[22px]">play_circle</span>
+              <PlayCircle className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
               <h3 className="text-base sm:text-lg font-bold text-white leading-tight">Medikto Preview</h3>
@@ -68,11 +69,12 @@ export const InteractivePreviewModal: React.FC<Props> = ({ isOpen, onClose }) =>
 
           <button 
             id="close-preview-modal"
+            type="button"
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-slate-800/90 text-slate-400 hover:text-white hover:bg-slate-700 flex items-center justify-center transition-colors"
             aria-label="Close preview modal"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 

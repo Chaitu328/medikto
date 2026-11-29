@@ -1,0 +1,17 @@
+# Medikto Health Platform
+
+> Medication reminders, selfie dose confirmation, vitals tracking, and connected caregiver & hospital care.
+
+## Primary Links
+- Website: https://medikto.com
+- Hospital & Guardian Portal: https://admin.medikto.com
+- Contact & Support: info@medikto.com
+
+## Who Uses Medikto
+- **Patients & Older Adults:** Daily morning, afternoon, and night medication reminders with a strict 60-minute action window and optional selfie verification to prevent accidental double dosing.
+- **Family Caregivers (Guardians):** Real-time updates via the read-only Guardian Portal (`https://admin.medikto.com/guardian/login`) whenever a loved one confirms a dose or logs blood pressure/sugar vitals.
+- **Partner Hospitals & Clinics:** Consented 5-minute OTP patient linking (`https://admin.medikto.com/admin/login`) for outpatient adherence oversight, prescriptions, and clinical report access.
+
+## Key Technical Guarantees
+- Strict role-based and clinic-isolated access controls across Patient, Guardian, Hospital Admin, and Super Admin roles.
+- Private encrypted cloud storage for medical reports and prescriptions streamed exclusively via authenticated endpoints.

@@ -1,6 +1,16 @@
-"use client";
+'use client';
 
 import React from 'react';
+import {
+  ArrowRight,
+  Calendar,
+  Camera,
+  Check,
+  CheckCircle2,
+  Clock,
+  PlayCircle,
+  ShieldCheck,
+} from 'lucide-react';
 import { Medication, VitalMetric } from '../lib/types';
 
 interface Props {
@@ -21,218 +31,184 @@ export const HeroSection: React.FC<Props> = ({
   onOpenPreview,
   onOpenCalendar,
 }) => {
-  const bpVital = vitals.find((v) => v.category === 'bp') || { value: '118/76' };
-  const sugarVital = vitals.find((v) => v.category === 'sugar') || { value: '98' };
-  const heartVital = vitals.find((v) => v.category === 'heart') || { value: '72' };
+  const bpVital = vitals.find((v) => v.category === 'bp') || { value: '120/78' };
+  const sugarVital = vitals.find((v) => v.category === 'sugar') || { value: '96' };
+  const activeDose = medications[1];
 
   return (
-    <section id="home" className="relative overflow-hidden pt-8 pb-16 lg:pt-16 lg:pb-24">
-      {/* Ambient Light Glow behind Hero */}
-      <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[720px] h-[480px] bg-[#0ea5e9]/10 rounded-full blur-3xl pointer-events-none -z-10" />
-      <div className="absolute top-80 right-10 w-96 h-96 bg-[#6ffbbe]/20 rounded-full blur-3xl pointer-events-none -z-10" />
-
+    <section
+      id="home"
+      className="pt-12 pb-20 lg:pt-20 lg:pb-28 border-b border-slate-200/80 bg-[#FBFBF9]"
+    >
       <div className="w-full px-6 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-          {/* Left: Copy & CTA */}
-          <div className="lg:col-span-6 flex flex-col items-start">
-            <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-white text-[#006591] font-bold text-xs mb-6 shadow-sm border border-slate-200/80 tracking-wide uppercase">
-              <span className="inline-block w-2.5 h-2.5 rounded-full bg-[#0ea5e9] animate-pulse ring-4 ring-sky-100" />
-              Patient-Centric Health & Medication Platform
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+          {/* Left: Editorial Copy & CTAs */}
+          <div className="lg:col-span-7 flex flex-col items-start">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white text-[#006591] font-semibold text-xs mb-6 border border-slate-200">
+              <ShieldCheck className="w-4 h-4 text-[#0F766E]" aria-hidden="true" />
+              <span>Medication Schedule, Vitals & Family Care</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight text-slate-900 mb-6 leading-[1.12]">
-              Manage Medicines.<br />
-              <span className="bg-gradient-to-r from-[#006591] via-[#0284c7] to-[#0ea5e9] bg-clip-text text-transparent">
-                Track Health.
-              </span><br />
-              Stay Connected.
+            <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-extrabold tracking-tight text-[#0F172A] mb-6 leading-[1.08]">
+              Never wonder if they{' '}
+              <span className="text-[#006591]">took their medicine.</span>
             </h1>
 
-            <p className="text-lg text-slate-600 mb-8 max-w-xl leading-relaxed">
-              Medikto empowers patients, seniors, and family caretakers to effortlessly organize daily medications, track vital health readings, store clinical documents, and stay on top of schedules in one unified, reassuring place.
+            <p className="text-base sm:text-lg text-[#475569] mb-8 max-w-xl leading-relaxed">
+              Medikto keeps daily morning-to-night pill schedules on track, lets patients confirm each dose with an optional selfie, logs blood pressure and sugar readings, and updates family caregivers and doctors automatically.
             </p>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full sm:w-auto mb-12">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 w-full sm:w-auto mb-12">
               <button
                 id="hero-get-started-btn"
+                type="button"
                 onClick={onOpenGetStarted}
-                className="inline-flex items-center justify-center gap-2.5 h-14 px-8 rounded-full bg-gradient-to-r from-[#0ea5e9] to-[#006591] text-white font-extrabold text-base shadow-[0_8px_25px_rgba(14,165,233,0.35)] hover:shadow-[0_12px_32px_rgba(14,165,233,0.45)] hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+                className="inline-flex items-center justify-center gap-2 h-12 px-7 rounded-lg bg-[#006591] hover:bg-[#004E70] text-white font-semibold text-sm transition-colors"
               >
-                <span>Get Started Free</span>
-                <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
+                <span>Request Early Access</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
 
               <button
                 id="hero-preview-btn"
+                type="button"
                 onClick={onOpenPreview}
-                className="inline-flex items-center justify-center gap-2.5 h-14 px-7 rounded-full bg-white text-slate-800 font-bold text-base shadow-sm border border-slate-200/90 hover:border-sky-300 hover:bg-sky-50/50 transition-all duration-200"
+                className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-lg bg-white text-[#0F172A] font-semibold text-sm border border-slate-300 hover:border-[#006591] hover:text-[#006591] transition-colors"
               >
-                <span className="material-symbols-outlined text-[24px] text-[#006591]">play_circle</span>
+                <PlayCircle className="w-4 h-4 text-[#006591]" aria-hidden="true" />
                 <span>Watch Interactive Preview</span>
               </button>
             </div>
 
-            {/* Real Platform Feature Badges */}
-            <div className="w-full grid grid-cols-3 gap-3.5 p-4 rounded-2xl bg-white/80 backdrop-blur-sm border border-slate-200/80 shadow-sm">
-              <div className="text-center sm:text-left px-2">
-                <p className="text-xl sm:text-2xl font-black text-slate-900">+91 OTP</p>
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">Phone Sign-In</p>
+            {/* Architectural Capability Rail */}
+            <div className="w-full max-w-xl grid grid-cols-1 sm:grid-cols-3 border border-slate-200 rounded-xl bg-white divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+              <div className="p-4">
+                <p className="text-base font-bold text-[#0F172A]">+91 OTP Login</p>
+                <p className="text-xs text-[#64748B] mt-0.5">No passwords to forget</p>
               </div>
-              <div className="text-center sm:text-left px-2 border-x border-slate-200/80">
-                <p className="text-xl sm:text-2xl font-black text-[#0ea5e9]">Selfie Proof</p>
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">Confirm Your Dose</p>
+              <div className="p-4">
+                <p className="text-base font-bold text-[#0F766E]">Selfie Proof</p>
+                <p className="text-xs text-[#64748B] mt-0.5">Locks confirmed doses</p>
               </div>
-              <div className="text-center sm:text-left px-2">
-                <p className="text-xl sm:text-2xl font-black text-[#006591]">5-Min OTP</p>
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mt-0.5">Connect to Hospital</p>
+              <div className="p-4">
+                <p className="text-base font-bold text-[#006591]">5-Min Clinic OTP</p>
+                <p className="text-xs text-[#64748B] mt-0.5">Consented hospital sync</p>
               </div>
             </div>
           </div>
 
-          {/* Right: Dual Mobile Mockups */}
-          <div className="lg:col-span-6 relative flex justify-center lg:justify-end">
-            <div className="relative w-full max-w-[420px] lg:max-w-none flex justify-center">
-              {/* Mobile Mockup 1: Dose Schedule */}
-              <div className="relative z-20 w-[290px] sm:w-[320px] rounded-[40px] bg-[#0b1320] p-4 shadow-2xl ring-1 ring-white/10">
-                {/* Notch */}
-                <div className="w-32 h-4 bg-slate-900 rounded-full mx-auto mb-4 flex items-center justify-center">
-                  <div className="w-3 h-3 rounded-full bg-slate-800" />
-                </div>
+          {/* Right: Interactive Mobile Hardware Preview */}
+          <div className="lg:col-span-5 flex justify-center lg:justify-end">
+            <div className="w-full max-w-[360px] rounded-[34px] bg-[#0F172A] p-4 border border-slate-800 shadow-[0_24px_60px_rgba(15,23,42,0.16)]">
+              {/* Speaker notch */}
+              <div className="w-24 h-1.5 bg-slate-800 rounded-full mx-auto mb-5" />
 
-                {/* Mobile Header */}
-                <div className="flex justify-between items-center mb-4 px-1">
-                  <div>
-                    <span className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">TODAY'S SCHEDULE</span>
-                    <h3 className="text-white font-bold text-sm">Today's Schedule</h3>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-950/80 text-emerald-400 text-[11px] font-bold border border-emerald-800/50 flex items-center gap-1">
-                    <span className="material-symbols-outlined text-[13px]">verified</span> 100% Adherence
+              {/* Phone App Header */}
+              <div className="flex justify-between items-center mb-4 px-1">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    TODAY&apos;S REGIMEN
+                  </p>
+                  <p className="text-white font-bold text-sm">Arthur Vance, 74</p>
+                </div>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-950/90 text-emerald-300 text-[11px] font-semibold border border-emerald-800/60">
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  98% On-Time
+                </span>
+              </div>
+
+              {/* Completed Dose Card */}
+              <div className="bg-slate-900 rounded-2xl p-3.5 mb-3 border border-slate-800">
+                <div className="flex justify-between items-center mb-1.5">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    TAKEN • 08:05 AM
                   </span>
+                  <span className="text-slate-400 text-[11px]">08:00 AM</span>
                 </div>
-
-                {/* Pill Schedule Card 1 */}
-                <div className="bg-slate-900/90 rounded-2xl p-3.5 mb-3 shadow-md border border-slate-800">
-                  <div className="flex justify-between items-start mb-2">
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400 text-[10px] font-bold tracking-wider flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[12px]">check_circle</span> TAKEN 08:05 AM
-                    </span>
-                    <span className="text-slate-400 text-[11px] font-semibold">08:00 AM</span>
-                  </div>
-                  <h4 className="text-white text-sm font-bold">Metformin HCl</h4>
-                  <p className="text-slate-400 text-[12px] mb-2">500mg • 1 tablet after food</p>
-                  <div className="flex items-center justify-between pt-1 border-t border-slate-800/80">
-                    <span className="text-slate-400 text-[11px] flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[13px] text-emerald-400">photo_camera</span> Selfie Verified
-                    </span>
-                    <span className="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
-                      <span className="material-symbols-outlined text-[14px]">done</span>
-                    </span>
-                  </div>
+                <p className="text-white text-sm font-bold">Atorvastatin 20mg</p>
+                <p className="text-slate-400 text-xs mt-0.5 mb-2.5">1 tablet after breakfast</p>
+                <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+                  <span className="inline-flex items-center gap-1">
+                    <Camera className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                    Selfie proof verified
+                  </span>
+                  <span className="text-emerald-400 font-semibold">Synced to Sarah</span>
                 </div>
+              </div>
 
-                {/* Pill Schedule Card 2 (Upcoming with interactive Affirm button) */}
-                {medications.length > 1 && (
-                  <div className="bg-slate-900/90 rounded-2xl p-3.5 mb-3 shadow-md ring-1 ring-cyan-500/30 border border-slate-800">
-                    <div className="flex justify-between items-start mb-2">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider flex items-center gap-1 ${
-                        medications[1].status === 'taken'
-                          ? 'bg-emerald-950 text-emerald-400'
-                          : 'bg-cyan-950 text-cyan-400'
-                      }`}>
-                        <span className="material-symbols-outlined text-[12px]">
-                          {medications[1].status === 'taken' ? 'check_circle' : 'schedule'}
-                        </span>
-                        {medications[1].status === 'taken' ? 'TAKEN' : 'UPCOMING'}
-                      </span>
-                      <span className="text-cyan-300 text-[11px] font-bold">{medications[1].scheduledTime}</span>
+              {/* Interactive Upcoming Dose Card */}
+              {activeDose && (
+                <div className="bg-slate-900 rounded-2xl p-3.5 mb-3 border border-sky-500/40">
+                  <div className="flex justify-between items-center mb-1.5">
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-semibold ${
+                        activeDose.status === 'taken'
+                          ? 'text-emerald-400'
+                          : 'text-sky-400'
+                      }`}
+                    >
+                      {activeDose.status === 'taken' ? (
+                        <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      ) : (
+                        <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      {activeDose.status === 'taken' ? 'CONFIRMED' : 'ACTION WINDOW OPEN'}
+                    </span>
+                    <span className="text-sky-300 text-[11px] font-semibold">
+                      {activeDose.scheduledTime}
+                    </span>
+                  </div>
+                  <p className="text-white text-sm font-bold">
+                    {activeDose.name} {activeDose.dosage}
+                  </p>
+                  <p className="text-slate-400 text-xs mt-0.5 mb-3">
+                    {activeDose.instructions}
+                  </p>
+
+                  {activeDose.status === 'taken' ? (
+                    <div className="w-full py-2 rounded-lg bg-emerald-950 text-emerald-300 text-xs font-semibold text-center border border-emerald-800 flex items-center justify-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                      <span>Confirmed Taken</span>
                     </div>
-                    <h4 className="text-white text-sm font-bold">{medications[1].name}</h4>
-                    <p className="text-slate-400 text-[12px] mb-2">{medications[1].dosage} • {medications[1].instructions}</p>
-                    
-                    {medications[1].status === 'taken' ? (
-                      <div className="w-full py-1.5 rounded-full bg-emerald-950 text-emerald-400 text-xs font-bold text-center border border-emerald-800 flex items-center justify-center gap-1">
-                        <span className="material-symbols-outlined text-[14px]">task_alt</span> Confirmed Taken
-                      </div>
-                    ) : (
-                      <button
-                        id="affirm-hero-dose"
-                        onClick={() => onAffirmTaken(medications[1].id)}
-                        className="w-full py-2 rounded-full bg-cyan-500 hover:bg-cyan-400 text-[#0b1320] text-xs font-bold transition-all shadow-md shadow-cyan-500/20 active:scale-95 flex items-center justify-center gap-1"
-                      >
-                        <span className="material-symbols-outlined text-[16px]">check</span>
-                        Affirm Taken
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                {/* Pill Schedule Card 3 */}
-                <div className="bg-slate-900/40 rounded-2xl p-3 shadow-sm border border-slate-800/60">
-                  <div className="flex justify-between items-center text-slate-400">
-                    <span className="text-[12px] font-medium">Atorvastatin 20mg</span>
-                    <span className="text-[11px]">08:00 PM</span>
-                  </div>
+                  ) : (
+                    <button
+                      id="affirm-hero-dose"
+                      type="button"
+                      onClick={() => onAffirmTaken(activeDose.id)}
+                      className="w-full py-2.5 rounded-lg bg-[#006591] hover:bg-[#0284c7] text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+                    >
+                      <Check className="w-4 h-4" aria-hidden="true" />
+                      <span>Mark Dose Taken</span>
+                    </button>
+                  )}
                 </div>
+              )}
 
-                {/* Monthly calendar button */}
-                <button
-                  onClick={onOpenCalendar}
-                  className="w-full mt-3 py-1.5 text-center text-[11px] font-bold text-cyan-400 hover:text-cyan-300 flex items-center justify-center gap-1"
-                >
-                  <span className="material-symbols-outlined text-[14px]">calendar_month</span> View Full Adherence Log
-                </button>
-              </div>
-
-              {/* Mobile Mockup 2: Live Vitals */}
-              <div className="hidden sm:block absolute -right-6 -bottom-6 z-30 w-[230px] rounded-[36px] bg-[#0d1829] p-3.5 shadow-2xl shadow-black/50 border border-slate-800">
-                <div className="flex items-center justify-between mb-3 px-1">
-                  <span className="text-cyan-400 text-[10px] font-bold tracking-wider uppercase flex items-center gap-1">
-                    <span className="inline-block w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-                    LIVE VITALS
+              {/* Compact Vitals Snapshot Strip */}
+              <div className="grid grid-cols-2 gap-2.5 mb-3">
+                <div className="rounded-xl bg-slate-900/90 border border-slate-800 p-2.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                    Blood Pressure
                   </span>
-                  <span className="text-slate-400 text-[10px]">Synced 2m ago</span>
+                  <span className="text-white font-bold text-sm">{bpVital.value} mmHg</span>
                 </div>
-
-                {/* Blood Pressure */}
-                <div className="bg-slate-900/80 rounded-xl p-2.5 mb-2 flex items-center justify-between border border-slate-800">
-                  <div>
-                    <span className="text-slate-400 text-[10px] block font-semibold uppercase">Blood Pressure</span>
-                    <span className="text-white text-base font-extrabold tracking-tight">{bpVital.value}</span>
-                    <span className="text-emerald-400 text-[10px] block font-semibold">Optimal • Normal</span>
-                  </div>
-                  <div className="w-8 h-8 rounded-full bg-emerald-950/60 text-emerald-400 flex items-center justify-center">
-                    <span className="material-symbols-outlined text-[16px]">speed</span>
-                  </div>
-                </div>
-
-                {/* Glucose */}
-                <div className="bg-slate-900/80 rounded-xl p-2.5 mb-2 flex items-center justify-between border border-slate-800">
-                  <div>
-                    <span className="text-slate-400 text-[10px] block font-semibold uppercase">Blood Glucose</span>
-                    <span className="text-white text-base font-extrabold tracking-tight">
-                      {sugarVital.value} <span className="text-[10px] font-normal text-slate-400">mg/dL</span>
-                    </span>
-                    <span className="text-cyan-400 text-[10px] block font-semibold">Fasting Target</span>
-                  </div>
-                  <div className="w-8 h-8 rounded-full bg-cyan-950/60 text-cyan-400 flex items-center justify-center">
-                    <span className="material-symbols-outlined text-[16px]">water_drop</span>
-                  </div>
-                </div>
-
-                {/* Heart Rate */}
-                <div className="bg-slate-900/80 rounded-xl p-2.5 flex items-center justify-between border border-slate-800">
-                  <div>
-                    <span className="text-slate-400 text-[10px] block font-semibold uppercase">Resting Pulse</span>
-                    <span className="text-white text-base font-extrabold tracking-tight">
-                      {heartVital.value} <span className="text-[10px] font-normal text-slate-400">BPM</span>
-                    </span>
-                    <span className="text-emerald-400 text-[10px] block font-semibold">Steady Rhythm</span>
-                  </div>
-                  <div className="w-8 h-8 rounded-full bg-rose-950/60 text-rose-400 flex items-center justify-center">
-                    <span className="material-symbols-outlined text-[16px]">favorite</span>
-                  </div>
+                <div className="rounded-xl bg-slate-900/90 border border-slate-800 p-2.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 block">
+                    Fasting Sugar
+                  </span>
+                  <span className="text-white font-bold text-sm">{sugarVital.value} mg/dL</span>
                 </div>
               </div>
+
+              <button
+                type="button"
+                onClick={onOpenCalendar}
+                className="w-full py-2 text-center text-xs font-semibold text-sky-400 hover:text-sky-300 inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>View 30-Day Adherence Log</span>
+              </button>
             </div>
           </div>
         </div>
