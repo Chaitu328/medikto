@@ -1,6 +1,7 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+@import "lenis/dist/lenis.css";
 
 @layer base {
   :root {
@@ -84,4 +85,23 @@
     transition-timing-function: ease-in-out;
     transition-behavior: allow-discrete;
   }
+}
+
+/* Browser-level lazy rendering optimization for off-screen sections */
+.section-lazy {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 760px;
+}
+
+/* Editorial serif accent for Oura / Apple Health style typography */
+.font-editorial {
+  font-family: var(--font-serif), Georgia, serif;
+}
+
+/* Rich glass surface utility */
+.glass-dark {
+  background: rgba(11, 20, 34, 0.72);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
 }

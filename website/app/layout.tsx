@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
-import { Plus_Jakarta_Sans } from 'next/font/google';
+import { Plus_Jakarta_Sans, Instrument_Serif } from 'next/font/google';
 import { FAQS, SITE_URL, SUPPORT_EMAIL } from '../lib/siteConfig';
+import SmoothScroll from '../components/motion/SmoothScroll';
+import { ScrollProgressBar } from '../components/motion/MotionPrimitives';
 import './globals.css';
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -9,6 +11,14 @@ const plusJakarta = Plus_Jakarta_Sans({
   weight: ['400', '500', '600', '700', '800'],
   display: 'swap',
   variable: '--font-jakarta',
+});
+
+const instrumentSerif = Instrument_Serif({
+  subsets: ['latin'],
+  weight: ['400'],
+  style: ['normal', 'italic'],
+  display: 'swap',
+  variable: '--font-serif',
 });
 
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
@@ -155,7 +165,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${plusJakarta.variable} scroll-smooth`}>
+    <html lang="en" className={`${plusJakarta.variable} ${instrumentSerif.variable} scroll-smooth`}>
       <head>
         <script
           type="application/ld+json"
@@ -163,6 +173,7 @@ export default function RootLayout({
         />
       </head>
       <body className="antialiased font-sans text-[#0F172A] bg-[#FBFBF9] selection:bg-[#006591]/15 selection:text-[#006591]">
+        <ScrollProgressBar />
         {GA_ID && (
           <>
             <Script
@@ -185,7 +196,7 @@ export default function RootLayout({
             />
           </>
         )}
-        {children}
+        <SmoothScroll>{children}</SmoothScroll>
       </body>
     </html>
   );

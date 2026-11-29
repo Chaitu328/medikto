@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import dynamic from 'next/dynamic';
 import { X } from 'lucide-react';
 import {
   initialPatient,
@@ -16,19 +17,55 @@ import {
   PatientProfile,
 } from '../lib/types';
 
+// Above-the-fold: eager for instant LCP
 import { Header } from '../components/Header';
 import { HeroSection } from '../components/HeroSection';
-import { HowItWorks } from '../components/HowItWorks';
-import { ProductShowcase } from '../components/ProductShowcase';
-import { CaregiverSection } from '../components/CaregiverSection';
-import { HospitalSection } from '../components/HospitalSection';
-import { FaqSection } from '../components/FaqSection';
-import { ContactSection } from '../components/ContactSection';
-import { Footer } from '../components/Footer';
 
-import { DoctorReportModal } from '../components/modals/DoctorReportModal';
-import { MonthlyCalendarModal } from '../components/modals/MonthlyCalendarModal';
-import { InteractivePreviewModal } from '../components/modals/InteractivePreviewModal';
+// Below-the-fold sections: lazy-loaded chunks while preserving SSR HTML
+const HowItWorks = dynamic(() =>
+  import('../components/HowItWorks').then((m) => m.HowItWorks)
+);
+const DayInLifeSection = dynamic(() =>
+  import('../components/DayInLifeSection').then((m) => m.DayInLifeSection)
+);
+const BentoSyncSection = dynamic(() =>
+  import('../components/BentoSyncSection').then((m) => m.BentoSyncSection)
+);
+const ProductShowcase = dynamic(() =>
+  import('../components/ProductShowcase').then((m) => m.ProductShowcase)
+);
+const CaregiverSection = dynamic(() =>
+  import('../components/CaregiverSection').then((m) => m.CaregiverSection)
+);
+const RoleMatrixSection = dynamic(() =>
+  import('../components/RoleMatrixSection').then((m) => m.RoleMatrixSection)
+);
+const HospitalSection = dynamic(() =>
+  import('../components/HospitalSection').then((m) => m.HospitalSection)
+);
+const FaqSection = dynamic(() =>
+  import('../components/FaqSection').then((m) => m.FaqSection)
+);
+const ContactSection = dynamic(() =>
+  import('../components/ContactSection').then((m) => m.ContactSection)
+);
+const Footer = dynamic(() =>
+  import('../components/Footer').then((m) => m.Footer)
+);
+
+// Modals: client-only lazy chunks loaded when triggered
+const DoctorReportModal = dynamic(
+  () => import('../components/modals/DoctorReportModal').then((m) => m.DoctorReportModal),
+  { ssr: false }
+);
+const MonthlyCalendarModal = dynamic(
+  () => import('../components/modals/MonthlyCalendarModal').then((m) => m.MonthlyCalendarModal),
+  { ssr: false }
+);
+const InteractivePreviewModal = dynamic(
+  () => import('../components/modals/InteractivePreviewModal').then((m) => m.InteractivePreviewModal),
+  { ssr: false }
+);
 
 export default function HomePage() {
   const [patient] = useState<PatientProfile>(initialPatient);
@@ -143,6 +180,10 @@ export default function HomePage() {
 
         <HowItWorks />
 
+        <DayInLifeSection />
+
+        <BentoSyncSection />
+
         <ProductShowcase
           medications={medications}
           vitals={vitals}
@@ -158,6 +199,8 @@ export default function HomePage() {
           onOpenProfile={() => handleNavigate('contact')}
         />
 
+        <RoleMatrixSection />
+
         <HospitalSection />
 
         <FaqSection />
@@ -167,24 +210,30 @@ export default function HomePage() {
 
       <Footer onNavigate={handleNavigate} />
 
-      <DoctorReportModal
-        isOpen={isDoctorReportOpen}
-        onClose={() => setIsDoctorReportOpen(false)}
-        patient={patient}
-        medications={medications}
-        vitals={vitals}
-      />
+      {isDoctorReportOpen && (
+        <DoctorReportModal
+          isOpen={isDoctorReportOpen}
+          onClose={() => setIsDoctorReportOpen(false)}
+          patient={patient}
+          medications={medications}
+          vitals={vitals}
+        />
+      )}
 
-      <MonthlyCalendarModal
-        isOpen={isCalendarOpen}
-        onClose={() => setIsCalendarOpen(false)}
-        streakDays={patient.streakDays}
-      />
+      {isCalendarOpen && (
+        <MonthlyCalendarModal
+          isOpen={isCalendarOpen}
+          onClose={() => setIsCalendarOpen(false)}
+          streakDays={patient.streakDays}
+        />
+      )}
 
-      <InteractivePreviewModal
-        isOpen={isPreviewOpen}
-        onClose={() => setIsPreviewOpen(false)}
-      />
+      {isPreviewOpen && (
+        <InteractivePreviewModal
+          isOpen={isPreviewOpen}
+          onClose={() => setIsPreviewOpen(false)}
+        />
+      )}
     </div>
   );
 }

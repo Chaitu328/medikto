@@ -8,8 +8,8 @@ test.beforeAll(() => {
   fs.mkdirSync(screenshotDir, { recursive: true });
 });
 
-test.describe('Medikto Website — Visual, Functional & SEO Verification', () => {
-  test('Loads cleanly with zero errors, zero FOUT icon spans, and passes SEO assertions', async ({
+test.describe('Medikto Website — Visual, Lazy-Load, Motion & SEO Verification', () => {
+  test('Loads cleanly with zero errors, verifies all images & SEO, and captures all section screenshots', async ({
     page,
   }) => {
     const consoleErrors: string[] = [];
@@ -33,7 +33,7 @@ test.describe('Medikto Website — Visual, Functional & SEO Verification', () =>
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'networkidle' });
 
-    // 1. Zero runtime / network errors and zero Material Symbols text flashes
+    // 1. Zero runtime/network errors & zero Material Symbols flashes
     expect(consoleErrors, `Console errors: ${consoleErrors.join('; ')}`).toEqual([]);
     expect(pageErrors, `Page errors: ${pageErrors.join('; ')}`).toEqual([]);
     expect(failedResponses, `Failed HTTP responses: ${failedResponses.join('; ')}`).toEqual([]);
@@ -45,8 +45,7 @@ test.describe('Medikto Website — Visual, Functional & SEO Verification', () =>
     expect(title.length).toBeLessThanOrEqual(65);
     expect(title).toContain('Medikto');
 
-    const h1Count = await page.locator('h1').count();
-    expect(h1Count).toBe(1);
+    expect(await page.locator('h1').count()).toBe(1);
 
     const canonical = await page.locator('link[rel="canonical"]').getAttribute('href');
     expect(canonical).toContain('medikto.com');
@@ -60,36 +59,43 @@ test.describe('Medikto Website — Visual, Functional & SEO Verification', () =>
     expect(JSON.stringify(jsonLd)).toContain('FAQPage');
     expect(JSON.stringify(jsonLd)).toContain('https://medikto.com');
 
-    // Every <img> must have non-empty alt
-    const imgs = page.locator('img');
-    const imgCount = await imgs.count();
-    for (let i = 0; i < imgCount; i++) {
-      const alt = await imgs.nth(i).getAttribute('alt');
-      expect((alt || '').trim().length, `Image ${i} missing alt text`).toBeGreaterThan(0);
-    }
-
-    // 3. Capture per-section desktop screenshots
+    // 3. Scroll through every section (triggers lazy-loaded images + InViewReveal), verify images, capture screenshots
     const sections: { selector: string; filename: string }[] = [
       { selector: '#home', filename: '01-hero.png' },
       { selector: '#how-it-works', filename: '02-how-it-works.png' },
-      { selector: '#features', filename: '03-features-tabs.png' },
-      { selector: '#for-caretakers', filename: '04-caretakers.png' },
-      { selector: '#for-hospitals', filename: '05-hospitals.png' },
-      { selector: '#faq', filename: '06-faq.png' },
-      { selector: '#contact', filename: '07-contact.png' },
-      { selector: '#site-footer', filename: '08-footer.png' },
+      { selector: '#day-in-life', filename: '03-day-in-life.png' },
+      { selector: '#sync-architecture', filename: '04-bento-sync.png' },
+      { selector: '#features', filename: '05-features-tabs.png' },
+      { selector: '#for-caretakers', filename: '06-caretakers.png' },
+      { selector: '#roles-matrix', filename: '07-roles-matrix.png' },
+      { selector: '#for-hospitals', filename: '08-hospitals.png' },
+      { selector: '#faq', filename: '09-faq.png' },
+      { selector: '#contact', filename: '10-contact.png' },
+      { selector: '#site-footer', filename: '11-footer.png' },
     ];
 
     for (const sec of sections) {
       const el = page.locator(sec.selector);
       await expect(el).toBeVisible();
       await el.scrollIntoViewIfNeeded();
-      await page.waitForTimeout(150);
+      await page.waitForTimeout(450);
       await el.screenshot({ path: path.join(screenshotDir, sec.filename) });
     }
 
+    // Check every <img> loaded properly (after scrolling triggered lazy images)
+    const imgs = page.locator('img');
+    const imgCount = await imgs.count();
+    expect(imgCount).toBeGreaterThanOrEqual(5);
+    for (let i = 0; i < imgCount; i++) {
+      const img = imgs.nth(i);
+      const alt = await img.getAttribute('alt');
+      expect((alt || '').trim().length, `Image ${i} missing alt text`).toBeGreaterThan(0);
+      const naturalWidth = await img.evaluate((node: HTMLImageElement) => node.naturalWidth);
+      expect(naturalWidth, `Image ${i} failed to load`).toBeGreaterThan(0);
+    }
+
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(300);
     await page.screenshot({
       path: path.join(screenshotDir, 'full-desktop.png'),
       fullPage: true,
@@ -107,19 +113,23 @@ test.describe('Medikto Website — Visual, Functional & SEO Verification', () =>
     await expect(affirmBtn).toBeVisible();
     await affirmBtn.click();
     await expect(page.locator('#live-toast')).toContainText('Metformin HCl');
+
+    await page.locator('#for-caretakers').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
     await expect(page.locator('#caregiver-alerts-feed')).toContainText('Arthur Vance took Metformin HCl');
 
-    // 2. Product Showcase tabs switch cleanly (Capture screenshots of Tab 2 & Tab 3 too)
+    // 2. Product Showcase tabs switch cleanly
+    await page.locator('#features').scrollIntoViewIfNeeded();
     await page.locator('#tab-vitals').click();
     await expect(page.locator('#panel-vitals')).toBeVisible();
     await page.locator('#features').screenshot({
-      path: path.join(screenshotDir, '03b-features-vitals.png'),
+      path: path.join(screenshotDir, '05b-features-vitals.png'),
     });
 
     await page.locator('#tab-vault').click();
     await expect(page.locator('#panel-vault')).toBeVisible();
     await page.locator('#features').screenshot({
-      path: path.join(screenshotDir, '03c-features-vault.png'),
+      path: path.join(screenshotDir, '05c-features-vault.png'),
     });
 
     // 3. FAQ accordion toggles cleanly
@@ -137,7 +147,7 @@ test.describe('Medikto Website — Visual, Functional & SEO Verification', () =>
     // 5. Mobile viewport + hamburger menu
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(250);
     await page.screenshot({
       path: path.join(screenshotDir, 'mobile-hero.png'),
     });

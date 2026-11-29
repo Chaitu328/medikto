@@ -70,18 +70,21 @@ export const ContactSection: React.FC = () => {
   return (
     <section
       id="contact"
-      className="py-20 lg:py-24 bg-[#FBFBF9] border-b border-slate-200/80"
+      className="section-lazy py-20 lg:py-28 bg-[#F4F7FB]"
     >
       <div className="w-full px-6 max-w-7xl mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
           {/* Left Column */}
           <div className="lg:col-span-5 space-y-6">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-[#006591] mb-3">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#006591] mb-3">
                 CONTACT & EARLY ACCESS
               </p>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#0F172A] tracking-tight leading-tight">
-                Talk directly with the Medikto team.
+              <h2 className="text-3xl sm:text-5xl font-extrabold text-[#0F172A] tracking-tight leading-[1.08]">
+                Talk directly with{' '}
+                <span className="font-editorial italic font-normal text-[#006591]">
+                  the Medikto team.
+                </span>
               </h2>
             </div>
 
@@ -283,7 +286,7 @@ export const ContactSection: React.FC = () => {
                   id="contact-submit-btn"
                   type="submit"
                   disabled={status === 'loading'}
-                  className="w-full h-12 px-6 rounded-lg bg-[#006591] hover:bg-[#004E70] disabled:opacity-60 text-white font-semibold text-sm transition-colors inline-flex items-center justify-center gap-2"
+                  className="w-full h-12 px-6 rounded-full bg-gradient-to-r from-[#006591] to-[#0EA5E9] hover:from-[#004E70] hover:to-[#0284C7] disabled:opacity-60 text-white font-bold text-sm shadow-[0_10px_28px_rgba(14,165,233,0.3)] transition-all inline-flex items-center justify-center gap-2"
                 >
                   {status === 'loading' ? (
                     <>
