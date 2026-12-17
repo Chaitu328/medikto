@@ -1,5 +1,6 @@
 
 import 'package:dio/dio.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -93,6 +94,18 @@ Future<void> logoutUser({bool force = false, String? userId}) async {
 
     debugPrint("USER LOGGED OUT & SESSION CLEARED");
   }
+  Future<void> _attachAppCheckIfAuthRoute(RequestOptions options) async {
+    if (!options.path.contains('/auth/')) return;
+    try {
+      final appCheckToken = await FirebaseAppCheck.instance.getToken();
+      if (appCheckToken != null && appCheckToken.isNotEmpty) {
+        options.headers['X-Firebase-AppCheck'] = appCheckToken;
+      }
+    } catch (e) {
+      debugPrint('AppCheck token fetch skipped: $e');
+    }
+  }
+
   dynamic init() {
     _dio = Dio();
     _dio!.options = BaseOptions(
@@ -105,6 +118,7 @@ Future<void> logoutUser({bool force = false, String? userId}) async {
     );
     _tokenDio!.interceptors.add(
       InterceptorsWrapper(onRequest: (options, handler) async {
+        await _attachAppCheckIfAuthRoute(options);
         return handler.next(options);
       }, onResponse: (response, handler) async {
         debugPrint(response.realUri.toString());
@@ -118,6 +132,7 @@ Future<void> logoutUser({bool force = false, String? userId}) async {
     );
 
     _dio!.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) async {
+      await _attachAppCheckIfAuthRoute(options);
 
       final token = await _getAuthorizationToken();
       if (token.isNotEmpty) {

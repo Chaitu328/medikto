@@ -437,6 +437,11 @@ const MediktoLogin = () => {
   const [errors, setErrors] = useState({});
   const [apiError, setApiError] = useState("");
 
+  // MFA Step 2 states (Hospital Admin & Guardian)
+  const [mfaChallenge, setMfaChallenge] = useState(null); // { mfaToken, role }
+  const [mfaCode, setMfaCode] = useState("");
+  const [useRecovery, setUseRecovery] = useState(false);
+
   const roleConfig = {
     superadmin: {
       title: "Super Administrator",
@@ -552,15 +557,31 @@ const MediktoLogin = () => {
         email: email.trim(),
         password,
       });
-      const { token, user } = response.data;
+
+      if (response.data?.mfaRequired && response.data?.mfaToken) {
+        setMfaChallenge({ mfaToken: response.data.mfaToken, role: "admin" });
+        setMfaCode("");
+        setUseRecovery(false);
+        return;
+      }
+
+      const { token, user, mustChangePassword } = response.data;
       localStorage.setItem("token", token);
       localStorage.setItem("role", user.role || "admin");
       localStorage.setItem("user", JSON.stringify(user));
       if (rememberMe) localStorage.setItem("rememberEmail", email);
       else localStorage.removeItem("rememberEmail");
-      navigate("/admin/dashboard");
+      navigate(mustChangePassword ? "/admin/settings" : "/admin/dashboard");
     } catch (error) {
-      setApiError(error.response?.data?.message || "Invalid email or password");
+      const status = error.response?.status;
+      if (status === 423 || status === 429) {
+        setApiError(
+          error.response?.data?.message ||
+            "Too many failed attempts. Please wait before trying again."
+        );
+      } else {
+        setApiError(error.response?.data?.message || "Invalid email or password");
+      }
     } finally {
       setLoading(false);
     }
@@ -644,6 +665,13 @@ const MediktoLogin = () => {
 
     });
 
+    if (res.data?.mfaRequired && res.data?.mfaToken) {
+      setMfaChallenge({ mfaToken: res.data.mfaToken, role: "guardian" });
+      setMfaCode("");
+      setUseRecovery(false);
+      return;
+    }
+
     const { token, user, mustChangePassword } = res.data;
 
     localStorage.setItem("token", token);
@@ -669,6 +697,39 @@ const MediktoLogin = () => {
   }
 
 };
+
+  const handleMfaVerify = async (e) => {
+    e.preventDefault();
+    if (!mfaChallenge) return;
+    setApiError("");
+    setLoading(true);
+    try {
+      const endpoint =
+        mfaChallenge.role === "guardian" ? "/guardian/login/mfa" : "/admin/login/mfa";
+      const payload = useRecovery
+        ? { mfaToken: mfaChallenge.mfaToken, recoveryCode: mfaCode.trim() }
+        : { mfaToken: mfaChallenge.mfaToken, code: mfaCode.trim() };
+
+      const res = await api.post(endpoint, payload);
+      const { token, user, mustChangePassword } = res.data;
+      localStorage.setItem("token", token);
+      localStorage.setItem("role", user.role || mfaChallenge.role);
+      localStorage.setItem("user", JSON.stringify(user));
+      setMfaChallenge(null);
+
+      if (mfaChallenge.role === "guardian") {
+        navigate(mustChangePassword ? "/guardian/change-password" : "/guardian");
+      } else {
+        navigate(mustChangePassword ? "/admin/settings" : "/admin/dashboard");
+      }
+    } catch (error) {
+      setApiError(
+        error.response?.data?.message || "Invalid verification code. Please try again."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleResendOTP = () => {
     setCountdown(30);
@@ -837,8 +898,81 @@ const MediktoLogin = () => {
                   </motion.div>
                 )}
 
+                {/* ═══ MFA STEP 2 CHALLENGE ═══ */}
+                {mfaChallenge && (
+                  <motion.div
+                    key="mfa-step"
+                    initial={{ opacity: 0, x: 20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -20 }}
+                    transition={{ duration: 0.25 }}
+                  >
+                    <form onSubmit={handleMfaVerify} className="space-y-5">
+                      <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-100 text-xs text-blue-800">
+                        {useRecovery
+                          ? "Enter one of your single-use recovery codes (e.g., XXXX-XXXX)."
+                          : "Enter the 6-digit code from your authenticator app."}
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+                          {useRecovery ? "Recovery Code" : "6-Digit Authenticator Code"}
+                        </label>
+                        <input
+                          type="text"
+                          inputMode={useRecovery ? "text" : "numeric"}
+                          maxLength={useRecovery ? 12 : 6}
+                          value={mfaCode}
+                          onChange={(e) =>
+                            setMfaCode(
+                              useRecovery ? e.target.value.toUpperCase() : e.target.value.replace(/\D/g, "")
+                            )
+                          }
+                          placeholder={useRecovery ? "XXXX-XXXX" : "000000"}
+                          required
+                          autoFocus
+                          className="w-full h-12 px-4 rounded-xl border border-slate-200 text-center text-lg font-mono font-bold tracking-[0.25em] text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15"
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={loading || !mfaCode.trim()}
+                        className="w-full h-12 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-all disabled:opacity-50"
+                      >
+                        {loading ? "Verifying..." : "Verify & Sign In"}
+                      </button>
+
+                      <div className="flex items-center justify-between text-xs pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUseRecovery((prev) => !prev);
+                            setMfaCode("");
+                            setApiError("");
+                          }}
+                          className="font-semibold text-blue-600 hover:underline"
+                        >
+                          {useRecovery ? "Use authenticator app code" : "Use a recovery code"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMfaChallenge(null);
+                            setMfaCode("");
+                            setApiError("");
+                          }}
+                          className="font-semibold text-slate-500 hover:text-slate-700"
+                        >
+                          Back to Sign In
+                        </button>
+                      </div>
+                    </form>
+                  </motion.div>
+                )}
+
                 {/* ═══ HOSPITAL ADMIN ═══ */}
-                {activeRole === "hospital" && (
+                {!mfaChallenge && activeRole === "hospital" && (
                   <motion.div
                     key="hospital"
                     initial={{ opacity: 0, x: 20 }}
@@ -971,7 +1105,7 @@ const MediktoLogin = () => {
                 )}
 
                 {/* ═══ CARETAKER ═══ */}
-{activeRole === "guardian" && (
+{!mfaChallenge && activeRole === "guardian" && (
                     <motion.div
                     key="caretaker"
                     initial={{ opacity: 0, x: 20 }}

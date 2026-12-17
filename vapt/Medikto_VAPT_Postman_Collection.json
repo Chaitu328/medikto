@@ -104,7 +104,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"full_name\": \"Test User\",\n  \"mobile_number\": \"+919999999999\",\n  \"email\": \"konakallachaitanya@gmail.com\",\n  \"termsAccepted\": true,\n  \"privacyPolicyAccepted\": true\n}"
+              "raw": "{\n  \"full_name\": \"Test User\",\n  \"mobile_number\": \"+919999999999\",\n  \"email\": \"konakallachaitanya@gmail.com\",\n  \"token\": \"{{firebasePhoneIdToken}}\",\n  \"termsAccepted\": true,\n  \"privacyPolicyAccepted\": true\n}"
             }
           }
         },
@@ -209,12 +209,12 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"hospital.admin@medikto.com\",\n  \"password\": \"Admin@123\"\n}"
+              "raw": "{\n  \"email\": \"admin@medikto.com\",\n  \"password\": \"Admin@123\"\n}"
             }
           }
         },
         {
-          "name": "Change Admin Password",
+          "name": "Change Admin Password (Strong)",
           "request": {
             "method": "PUT",
             "header": [
@@ -239,7 +239,64 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"oldPassword\": \"Admin@123\",\n  \"newPassword\": \"NewAdminPassword@123\"\n}"
+              "raw": "{\n  \"oldPassword\": \"Admin@123\",\n  \"newPassword\": \"StrongClinic#2026!\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Change Admin Password (Weak - Expect 400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/change-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "change-password"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"oldPassword\": \"Admin@123\",\n  \"newPassword\": \"123456\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Admin MFA Login (Step 2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/login/mfa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "login",
+                "mfa"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mfaToken\": \"{{mfaToken}}\",\n  \"code\": \"123456\"\n}"
             }
           }
         },
@@ -327,7 +384,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"hospitalName\": \"Test Clinic\",\n  \"hospitalAddress\": \"Hyderabad\",\n  \"adminFirstName\": \"Admin\",\n  \"adminPhone\": \"9876543210\",\n  \"adminEmail\": \"hospital.admin@medikto.com\"\n}"
+              "raw": "{\n  \"hospitalName\": \"Test Clinic\",\n  \"hospitalAddress\": \"Hyderabad\",\n  \"adminFirstName\": \"Admin\",\n  \"adminPhone\": \"9876543210\",\n  \"adminEmail\": \"admin@medikto.com\"\n}"
             }
           }
         },

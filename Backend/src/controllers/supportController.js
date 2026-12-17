@@ -58,29 +58,71 @@ exports.reportIssue = async (req, res) => {
   }
 };
 
+const escapeHtml = (str) =>
+  String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
 /**
  * Handle public contact inquiries from website
  * POST /api/public/contact
  */
 exports.publicContact = async (req, res) => {
   try {
-    const { name, phone, email, description } = req.body;
+    const { name, phone, email, description, message, website, hp_field } = req.body || {};
 
-    if (!name || !phone || !email) {
+    // Honeypot bot check: silently accept without dispatching email
+    if ((website && String(website).trim()) || (hp_field && String(hp_field).trim())) {
+      return res.status(200).json({
+        success: true,
+        message: "Thank you! Your message has been sent successfully."
+      });
+    }
+
+    const cleanName = String(name || "").trim();
+    const cleanPhone = String(phone || "").trim();
+    const cleanEmail = String(email || "").trim().toLowerCase();
+    const cleanDesc = String(description ?? message ?? "").trim();
+
+    if (!cleanName || !cleanPhone || !cleanEmail) {
       return res.status(400).json({
         success: false,
         message: "Name, contact number, and email are required."
       });
     }
 
+    if (
+      cleanName.length > 100 ||
+      cleanEmail.length > 120 ||
+      cleanPhone.length < 7 ||
+      cleanPhone.length > 20 ||
+      cleanDesc.length > 2000
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "One or more fields exceed allowed length limits."
+      });
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(cleanEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid email address."
+      });
+    }
+
     const emailResult = await sendIssueReportEmail({
       userId: "Website Lead",
-      userName: name.trim(),
-      userEmail: email.trim(),
-      userPhone: phone.trim(),
+      userName: escapeHtml(cleanName),
+      userEmail: escapeHtml(cleanEmail),
+      userPhone: escapeHtml(cleanPhone),
       userRole: "Public Lead / Family Inquirer",
       category: "Public Website Contact Inquiry",
-      description: description && description.trim() ? description.trim() : "No additional description provided.",
+      description: cleanDesc ? escapeHtml(cleanDesc) : "No additional description provided.",
       appVersion: "1.0.0",
       platform: "Medikto Web Landing"
     });

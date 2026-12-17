@@ -46,6 +46,23 @@ const userSchema = new mongoose.Schema({
 
   lastLogoutAt: { type: Date, default: null },
 
+  // Security: JWT session versioning & password rotation
+  tokenVersion: { type: Number, default: 0 },
+  passwordChangedAt: { type: Date, default: null },
+  passwordHistory: { type: [String], default: [] },
+
+  // Security: Account lockout & brute-force protection
+  failedLoginAttempts: { type: Number, default: 0 },
+  lockUntil: { type: Date, default: null },
+  lastFailedLoginAt: { type: Date, default: null },
+
+  // Security: Free TOTP Multi-Factor Authentication (Authenticator App)
+  mfaEnabled: { type: Boolean, default: false },
+  mfaSecretEnc: { type: String, default: null },
+  mfaTempSecretEnc: { type: String, default: null },
+  mfaRecoveryCodes: { type: [String], default: [] },
+  mfaFailedAttempts: { type: Number, default: 0 },
+
    role: {
     type: String,
     enum: [

@@ -56,7 +56,7 @@ const TABS = [
 ];
 
 const PASSWORD_REQUIREMENTS = [
-  { id: "minLength", label: "Minimum 8 characters", regex: /.{8,}/ },
+  { id: "minLength", label: "Minimum 12 characters", regex: /.{12,}/ },
   { id: "uppercase", label: "Uppercase letter", regex: /[A-Z]/ },
   { id: "lowercase", label: "Lowercase letter", regex: /[a-z]/ },
   { id: "number", label: "Number", regex: /[0-9]/ },
@@ -380,12 +380,98 @@ const SecuritySection = ({ user, onToast }) => {
 
   const checkRequirements = (password) => {
     setRequirements({
-      minLength: /.{8,}/.test(password),
+      minLength: /.{12,}/.test(password),
       uppercase: /[A-Z]/.test(password),
       lowercase: /[a-z]/.test(password),
       number: /[0-9]/.test(password),
-      special: /[!@#$%^&*(),.?":{}|<>]/.test(password),
+      special: /[!@#$%^&*(),.?":{}|<>_\-\\[\];'`~+/=]/.test(password),
     });
+  };
+
+  // Free TOTP Authenticator MFA state
+  const [mfaStatus, setMfaStatus] = useState({ enabled: false, remainingRecoveryCodes: 0, loaded: false });
+  const [mfaSetup, setMfaSetup] = useState(null); // { qrCodeDataUrl, manualEntryKey }
+  const [mfaVerifyCode, setMfaVerifyCode] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState([]);
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [disableForm, setDisableForm] = useState({ open: false, password: "", code: "" });
+
+  useEffect(() => {
+    if (user?.role === "admin" || user?.role === "guardian") {
+      api
+        .get("/mfa/status")
+        .then((res) => {
+          setMfaStatus({
+            enabled: Boolean(res.data?.mfaEnabled),
+            remainingRecoveryCodes: res.data?.remainingRecoveryCodes || 0,
+            loaded: true,
+          });
+        })
+        .catch(() => setMfaStatus((prev) => ({ ...prev, loaded: true })));
+    }
+  }, [user?.role]);
+
+  const handleStartMfaSetup = async () => {
+    setMfaBusy(true);
+    try {
+      const res = await api.post("/mfa/setup");
+      setMfaSetup({
+        qrCodeDataUrl: res.data.qrCodeDataUrl,
+        manualEntryKey: res.data.manualEntryKey,
+      });
+      setMfaVerifyCode("");
+      setRecoveryCodes([]);
+    } catch (err) {
+      const { title, description } = normalizeApiError(err, "Failed to start MFA setup");
+      notify.error(title, description);
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const handleVerifyMfaSetup = async (e) => {
+    e.preventDefault();
+    setMfaBusy(true);
+    try {
+      const res = await api.post("/mfa/verify-setup", { code: mfaVerifyCode.trim() });
+      setMfaStatus({
+        enabled: true,
+        remainingRecoveryCodes: res.data?.recoveryCodes?.length || 10,
+        loaded: true,
+      });
+      setRecoveryCodes(res.data?.recoveryCodes || []);
+      setMfaSetup(null);
+      setMfaVerifyCode("");
+      notify.success("MFA Enabled", "Two-factor authentication is now active. Save your recovery codes.");
+    } catch (err) {
+      const { title, description } = normalizeApiError(err, "Invalid authenticator code");
+      notify.error(title, description);
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const handleDisableMfa = async (e) => {
+    e.preventDefault();
+    setMfaBusy(true);
+    try {
+      const res = await api.post("/mfa/disable", {
+        password: disableForm.password,
+        code: disableForm.code.trim(),
+      });
+      if (res.data?.token) {
+        localStorage.setItem("token", res.data.token);
+      }
+      setMfaStatus({ enabled: false, remainingRecoveryCodes: 0, loaded: true });
+      setDisableForm({ open: false, password: "", code: "" });
+      setRecoveryCodes([]);
+      notify.success("MFA Disabled", "Two-factor authentication has been turned off.");
+    } catch (err) {
+      const { title, description } = normalizeApiError(err, "Failed to disable MFA");
+      notify.error(title, description);
+    } finally {
+      setMfaBusy(false);
+    }
   };
 
   const handleNewPasswordChange = (e) => {
@@ -428,12 +514,16 @@ const SecuritySection = ({ user, onToast }) => {
           ? "/admin/change-password"
           : "/guardian/change-password";
 
-      await api.put(endpoint, {
+      const res = await api.put(endpoint, {
         oldPassword: currentPassword,
         newPassword,
       });
 
-      notify.success("Password updated", "Password updated successfully.");
+      if (res?.data?.token) {
+        localStorage.setItem("token", res.data.token);
+      }
+
+      notify.success("Password updated", "Password updated successfully. Previous sessions have been invalidated.");
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -635,6 +725,175 @@ const SecuritySection = ({ user, onToast }) => {
           </button>
         </div>
       </form>
+
+      {/* Two-Factor Authentication (Free Authenticator App TOTP) */}
+      <div className="mt-10 pt-8 border-t border-gray-100">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center">
+              <ShieldCheck className="w-5 h-5 text-emerald-600" />
+            </div>
+            <div>
+              <h4 className="text-base font-bold text-gray-900">
+                Two-Factor Authentication (Authenticator App)
+              </h4>
+              <p className="text-xs text-gray-500">
+                Use Google Authenticator, Microsoft Authenticator, or Authy (100% free) to protect your account.
+              </p>
+            </div>
+          </div>
+
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold self-start sm:self-center ${
+              mfaStatus.enabled
+                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                : "bg-amber-50 text-amber-700 border border-amber-200"
+            }`}
+          >
+            {mfaStatus.enabled ? "Enabled" : user?.role === "admin" ? "Recommended (Required for Admins)" : "Not Enabled"}
+          </span>
+        </div>
+
+        {!mfaStatus.enabled && !mfaSetup && (
+          <button
+            type="button"
+            onClick={handleStartMfaSetup}
+            disabled={mfaBusy}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-50"
+          >
+            {mfaBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
+            <span>Set Up Authenticator App</span>
+          </button>
+        )}
+
+        {mfaSetup && (
+          <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4 max-w-lg">
+            <p className="text-xs text-slate-700 font-medium">
+              1. Scan this QR code in your authenticator app (or enter the key manually):
+            </p>
+            <div className="flex flex-col sm:flex-row items-center gap-4">
+              <img
+                src={mfaSetup.qrCodeDataUrl}
+                alt="Authenticator QR Code"
+                className="w-40 h-40 rounded-xl border border-slate-200 bg-white p-2"
+              />
+              <div className="text-xs space-y-2">
+                <span className="text-slate-500 block font-semibold uppercase tracking-wider">Manual Setup Key</span>
+                <code className="block px-3 py-2 rounded-lg bg-white border border-slate-200 font-mono text-slate-900 break-all">
+                  {mfaSetup.manualEntryKey}
+                </code>
+              </div>
+            </div>
+
+            <form onSubmit={handleVerifyMfaSetup} className="space-y-3 pt-2">
+              <label className="block text-xs font-semibold text-slate-700">
+                2. Enter the 6-digit code from your authenticator app to confirm:
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={mfaVerifyCode}
+                  onChange={(e) => setMfaVerifyCode(e.target.value.replace(/\D/g, ""))}
+                  placeholder="000000"
+                  required
+                  className="w-40 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-center tracking-[0.25em] font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                />
+                <button
+                  type="submit"
+                  disabled={mfaBusy || mfaVerifyCode.length !== 6}
+                  className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl disabled:opacity-50"
+                >
+                  {mfaBusy ? "Verifying..." : "Verify & Enable"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMfaSetup(null)}
+                  className="px-3 py-2.5 text-xs font-semibold text-slate-500 hover:text-slate-700"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {recoveryCodes.length > 0 && (
+          <div className="mt-4 p-5 rounded-2xl bg-amber-50 border border-amber-200 max-w-lg space-y-3">
+            <p className="text-xs font-bold text-amber-900">
+              Save these one-time recovery codes in a safe place (shown only once):
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {recoveryCodes.map((rc) => (
+                <code
+                  key={rc}
+                  className="px-3 py-1.5 rounded-lg bg-white border border-amber-200 text-xs font-mono font-bold text-slate-800 text-center"
+                >
+                  {rc}
+                </code>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {mfaStatus.enabled && (
+          <div className="mt-4 space-y-3 max-w-lg">
+            <p className="text-xs text-slate-600">
+              Remaining single-use recovery codes: <strong>{mfaStatus.remainingRecoveryCodes}</strong>
+            </p>
+            {!disableForm.open ? (
+              <button
+                type="button"
+                onClick={() => setDisableForm({ open: true, password: "", code: "" })}
+                className="text-xs font-semibold text-red-600 hover:text-red-700 underline"
+              >
+                Disable Two-Factor Authentication
+              </button>
+            ) : (
+              <form onSubmit={handleDisableMfa} className="p-4 rounded-2xl bg-red-50/70 border border-red-200 space-y-3">
+                <p className="text-xs font-semibold text-red-800">
+                  Confirm your password and a 6-digit authenticator code to disable MFA:
+                </p>
+                <input
+                  type="password"
+                  value={disableForm.password}
+                  onChange={(e) => setDisableForm((p) => ({ ...p, password: e.target.value }))}
+                  placeholder="Current password"
+                  required
+                  className="w-full px-3.5 py-2 rounded-xl border border-red-200 bg-white text-xs text-slate-900"
+                />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={disableForm.code}
+                  onChange={(e) => setDisableForm((p) => ({ ...p, code: e.target.value.replace(/\D/g, "") }))}
+                  placeholder="6-digit authenticator code"
+                  required
+                  className="w-full px-3.5 py-2 rounded-xl border border-red-200 bg-white text-xs font-mono text-slate-900"
+                />
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={mfaBusy}
+                    className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold disabled:opacity-50"
+                  >
+                    {mfaBusy ? "Disabling..." : "Confirm Disable"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDisableForm({ open: false, password: "", code: "" })}
+                    className="px-3 py-2 text-xs font-semibold text-slate-600"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 };

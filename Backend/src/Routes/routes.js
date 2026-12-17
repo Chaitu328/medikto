@@ -1,6 +1,16 @@
   const express = require("express");
   const router = express.Router();
   const auth = require("../middlewares/authmiddleware");
+  const {
+    authLimiter,
+    registerSlowDown,
+    registerLimiter,
+    registerIdentifierLimiter,
+    contactLimiter,
+    contactDailyLimiter,
+    sensitiveActionLimiter,
+  } = require("../middlewares/rateLimiter");
+  const { verifyAppCheck } = require("../middlewares/appCheckMiddleware");
 
   const upload = require("../utils/multer");
 
@@ -147,23 +157,47 @@
     handleWebhook
   } = require("../controllers/paymentController");
 
+  const {
+    getMfaStatus,
+    setupMfa,
+    verifyMfaSetup,
+    disableMfa,
+    resetUserMfa,
+    completeMfaLogin,
+  } = require("../controllers/mfaController");
+
   const passport = require("passport");
 
   // ================= AUTH =================
-  router.post("/auth/verifyOTP", verifyOTP);
-  router.post("/auth/register", register);
-  router.post("/auth/check-phone", checkPhone);
-  router.post("/auth/google", googleAuth);
-  router.post("/auth/google/complete-registration", completeGoogleRegistration);
+  router.post("/auth/verifyOTP", authLimiter, verifyAppCheck, verifyOTP);
+  router.post(
+    "/auth/register",
+    registerSlowDown,
+    registerLimiter,
+    registerIdentifierLimiter,
+    verifyAppCheck,
+    register
+  );
+  router.post("/auth/check-phone", authLimiter, verifyAppCheck, checkPhone);
+  router.post("/auth/google", authLimiter, verifyAppCheck, googleAuth);
+  router.post("/auth/google/complete-registration", registerLimiter, verifyAppCheck, completeGoogleRegistration);
   router.post("/auth/logout", auth, logout);
 
   // ================= SUPPORT & ISSUE REPORTING =================
-  router.post("/support/report-issue", auth, reportIssue);
-  router.post("/public/contact", publicContact);
+  router.post("/support/report-issue", auth, sensitiveActionLimiter, reportIssue);
+  router.post("/public/contact", contactLimiter, contactDailyLimiter, publicContact);
 
   // ================= ADMIN AUTH (HOSPITAL ADMINS) =================
-  router.post("/admin/login", adminLogin);
-  router.put("/admin/change-password", auth, changePassword);
+  router.post("/admin/login", authLimiter, adminLogin);
+  router.post("/admin/login/mfa", authLimiter, completeMfaLogin("admin"));
+  router.put("/admin/change-password", auth, sensitiveActionLimiter, changePassword);
+
+  // ================= MFA (FREE TOTP AUTHENTICATOR APP) =================
+  router.get("/mfa/status", auth, getMfaStatus);
+  router.post("/mfa/setup", auth, sensitiveActionLimiter, setupMfa);
+  router.post("/mfa/verify-setup", auth, sensitiveActionLimiter, verifyMfaSetup);
+  router.post("/mfa/disable", auth, sensitiveActionLimiter, disableMfa);
+  router.post("/mfa/reset/:id", auth, auth.requireSuperAdmin, sensitiveActionLimiter, resetUserMfa);
   router.patch(
     "/admins/:id/status",
     auth,
@@ -263,7 +297,7 @@
   router.delete("/profile/hospitals/:hospitalId", auth, unlinkHospital);
 
   // ================= SUPER ADMIN HOSPITAL MANAGEMENT =================
-  router.post("/hospitals/create-with-admin", auth, auth.requireSuperAdmin, createHospitalWithAdmin);
+  router.post("/hospitals/create-with-admin", auth, auth.requireSuperAdmin, sensitiveActionLimiter, createHospitalWithAdmin);
   router.get("/hospitals", auth, auth.requireAdminOrSuperAdmin, getHospitals);
   router.get("/hospitals/:id", auth, auth.requireAdminOrSuperAdmin, getHospitalById);
   router.put("/hospitals/:id", auth, auth.requireSuperAdmin, updateHospital);
@@ -281,10 +315,12 @@
     auth.requireAdminOrSuperAdmin,
     createGuardian
   );
-  router.post("/guardian/login", guardianLogin);
+  router.post("/guardian/login", authLimiter, guardianLogin);
+  router.post("/guardian/login/mfa", authLimiter, completeMfaLogin("guardian"));
   router.put(
       "/guardian/change-password",
       auth,
+      sensitiveActionLimiter,
       changeGuardianPassword
   );
 
@@ -367,7 +403,7 @@
 
 
   // ================= VITALS =================
-  router.get("/vitals/export-pdf", auth, exportVitalsPdf);
+  router.get("/vitals/export-pdf", auth, sensitiveActionLimiter, exportVitalsPdf);
   router.get("/vitals", auth, getVitals);
   router.get("/vitals/:id", auth, getVitalById);
   router.put("/vitals/:id", auth, auth.blockGuardianWrite, updateVital);

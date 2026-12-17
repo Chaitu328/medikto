@@ -7,6 +7,19 @@ const Hospital = require("../models/hospitalModel");
 const CaretakerInvite = require("../models/caretakerInviteModel");
 const { sendGuardianCredentials, sendGuardianAccessGrantedEmail } = require("../utils/emailHelper");
 const { getEffectiveSubscription } = require("./subscriptionController");
+const {
+  checkAccountLockout,
+  recordFailedLoginAttempt,
+  clearFailedLoginAttempts,
+  signSessionToken,
+} = require("../utils/loginSecurity");
+const {
+  BCRYPT_ROUNDS,
+  validatePassword,
+  appendPasswordHistory,
+  generateStrongTempPassword,
+} = require("../utils/passwordPolicy");
+const { signMfaChallengeToken } = require("../utils/mfaSecurity");
 
 // ================= CREATE GUARDIAN =================
 exports.createGuardian = async (req, res) => {
@@ -142,8 +155,8 @@ exports.createGuardian = async (req, res) => {
     }
 
     // Generate temporary password
-    const temporaryPassword = crypto.randomBytes(4).toString("hex") + "@1";
-    const hashedPassword = await bcrypt.hash(temporaryPassword, 10);
+    const temporaryPassword = generateStrongTempPassword(16);
+    const hashedPassword = await bcrypt.hash(temporaryPassword, BCRYPT_ROUNDS);
     let isNewUser = false;
 
     if (!guardian) {
@@ -311,9 +324,7 @@ exports.createGuardian = async (req, res) => {
 };
 
 exports.guardianLogin = async (req, res) => {
-
     try {
-
         const { email, password } = req.body;
 
         if (!email || !password) {
@@ -323,17 +334,22 @@ exports.guardianLogin = async (req, res) => {
             });
         }
 
-        // Find guardian
+        // Find guardian (use generic 401 on missing account to prevent email enumeration)
         const guardian = await User.findOne({
-            email: email.toLowerCase().trim(),
+            email: String(email).toLowerCase().trim(),
             role: "guardian"
         });
 
         if (!guardian) {
-            return res.status(404).json({
+            return res.status(401).json({
                 success: false,
-                message: "Guardian account not found"
+                message: "Invalid email or password"
             });
+        }
+
+        // Check brute-force lockout before password verification
+        if (checkAccountLockout(guardian, res)) {
+            return;
         }
 
         // Account status
@@ -343,7 +359,7 @@ exports.guardianLogin = async (req, res) => {
                 message: "Your account is pending admin approval."
             });
         }
-        if (guardian.accountStatus === "disabled") {
+        if (guardian.accountStatus === "disabled" || guardian.isVerified === false) {
             return res.status(403).json({
                 success: false,
                 message: "Your account has been disabled."
@@ -357,70 +373,69 @@ exports.guardianLogin = async (req, res) => {
         );
 
         if (!isMatch) {
+            const attemptInfo = await recordFailedLoginAttempt(guardian);
+            if (attemptInfo.locked) {
+                res.set("Retry-After", String(attemptInfo.lockDurationSeconds));
+                return res.status(423).json({
+                    success: false,
+                    code: "ACCOUNT_LOCKED",
+                    retryAfterSeconds: attemptInfo.lockDurationSeconds,
+                    message: `Too many failed login attempts. Account locked for ${attemptInfo.lockDurationMinutes} minutes.`
+                });
+            }
             return res.status(401).json({
                 success: false,
                 message: "Invalid email or password"
             });
         }
 
-        // JWT
-        const token = jwt.sign(
-            {
-                id: guardian._id,
-                role: guardian.role
-            },
-            process.env.JWT_SECRET,
-            {
-                expiresIn: "7d"
-            }
-        );
+        // If MFA is enabled, require 6-digit authenticator verification before issuing session JWT
+        if (guardian.mfaEnabled && guardian.mfaSecretEnc) {
+            clearFailedLoginAttempts(guardian);
+            await guardian.save();
+            const mfaToken = signMfaChallengeToken(guardian);
+            return res.json({
+                success: true,
+                mfaRequired: true,
+                mfaToken,
+                message: "Enter the 6-digit code from your authenticator app to complete sign in."
+            });
+        }
+
+        // Clear failed attempts & rotate tokenVersion to invalidate previous sessions
+        clearFailedLoginAttempts(guardian);
+        guardian.tokenVersion = (guardian.tokenVersion || 0) + 1;
+        await guardian.save();
+
+        // Issue fresh JWT bound to updated tokenVersion
+        const token = signSessionToken(guardian);
 
         res.json({
-
             success: true,
-
             message: "Guardian login successful",
-
             mustChangePassword: guardian.mustChangePassword,
-
             token,
-
             user: {
-
                 _id: guardian._id,
-
                 firstName: guardian.firstName,
-
                 email: guardian.email,
-
                 phone: guardian.phone,
-
                 role: guardian.role,
-
-                accountStatus: guardian.accountStatus
+                accountStatus: guardian.accountStatus,
+                mfaEnabled: Boolean(guardian.mfaEnabled)
             }
-
         });
-
     } catch (err) {
-
         res.status(500).json({
-
             success: false,
-
             error: err.message
-
         });
-
     }
-
 };
 
 // ================= CHANGE GUARDIAN PASSWORD =================
 exports.changeGuardianPassword = async (req, res) => {
-
     try {
-
         const { oldPassword, newPassword } = req.body;
 
         if (!oldPassword || !newPassword) {
@@ -460,22 +475,40 @@ exports.changeGuardianPassword = async (req, res) => {
             });
         }
 
-        // Hash new password
-        const hashedPassword = await bcrypt.hash(newPassword, 10);
+        // Enforce strong server-side password policy & history
+        const policyCheck = await validatePassword(newPassword, {
+            user: guardian,
+            currentPasswordHash: guardian.password,
+            passwordHistory: guardian.passwordHistory,
+        });
+        if (!policyCheck.valid) {
+            return res.status(400).json({
+                success: false,
+                code: policyCheck.code,
+                message: policyCheck.message,
+                errors: policyCheck.errors,
+            });
+        }
 
+        // Hash new password, append old hash to history, and rotate tokenVersion to invalidate old tokens
+        const hashedPassword = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+
+        guardian.passwordHistory = appendPasswordHistory(guardian.passwordHistory, guardian.password);
         guardian.password = hashedPassword;
-
         guardian.mustChangePassword = false;
-
         guardian.isFirstLogin = false;
+        guardian.passwordChangedAt = new Date();
+        guardian.tokenVersion = (guardian.tokenVersion || 0) + 1;
 
         await guardian.save();
 
+        const newToken = signSessionToken(guardian);
+
         return res.json({
             success: true,
-            message: "Password changed successfully."
+            message: "Password changed successfully.",
+            token: newToken
         });
-
     } catch (err) {
 
         return res.status(500).json({
@@ -872,8 +905,8 @@ exports.resendGuardianCredentials = async (req, res) => {
     }
 
     // Generate new temporary password
-    const temporaryPassword = crypto.randomBytes(4).toString("hex") + "@1";
-    const hashedPassword = await bcrypt.hash(temporaryPassword, 10);
+    const temporaryPassword = generateStrongTempPassword(16);
+    const hashedPassword = await bcrypt.hash(temporaryPassword, BCRYPT_ROUNDS);
 
     guardian.password = hashedPassword;
     guardian.mustChangePassword = true;

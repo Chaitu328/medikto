@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/userModel");
 const SuperAdmin = require("../models/SuperadminModel");
+const { authenticatedSlowDown, authenticatedLimiter } = require("./rateLimiter");
 
 const auth = async (req, res, next) => {
   try {
@@ -61,35 +62,81 @@ const auth = async (req, res, next) => {
       process.env.JWT_SECRET
     );
 
+    // Reject short-lived MFA challenge tokens on protected API routes
+    if (decoded.purpose === "mfa_challenge") {
+      return res.status(401).json({
+        success: false,
+        message: "MFA verification is required before accessing this resource."
+      });
+    }
+
     req.user = decoded;
 
-    // Finding 3: Server-side session invalidation check
-    // If the account has logged out since the token was issued, invalidate it
-    let account = await User.findById(decoded.id).select("lastLogoutAt isVerified role").lean();
+    // Server-side session & token version invalidation check
+    let account = await User.findById(decoded.id)
+      .select("lastLogoutAt passwordChangedAt tokenVersion isVerified accountStatus role")
+      .lean();
     if (!account && decoded.role === "superadmin") {
-      account = await SuperAdmin.findById(decoded.id).select("lastLogoutAt role").lean();
+      account = await SuperAdmin.findById(decoded.id)
+        .select("lastLogoutAt tokenVersion role")
+        .lean();
     }
 
-    if (account) {
-      if (account.isVerified === false && (account.role === "admin" || account.role === "guardian")) {
-        return res.status(403).json({
-          message: "Account is disabled. Please contact administrator."
+    if (!account) {
+      return res.status(401).json({
+        success: false,
+        message: "Session is invalid or account no longer exists. Please log in again."
+      });
+    }
+
+    if (
+      (account.isVerified === false && (account.role === "admin" || account.role === "guardian")) ||
+      account.accountStatus === "disabled"
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Account is disabled. Please contact administrator."
+      });
+    }
+
+    // Strict tokenVersion check: revokes previously issued tokens whenever a new token is
+    // generated (admin/guardian/superadmin login), password is changed, or user logs out.
+    const currentVersion = account.tokenVersion ?? 0;
+    if (decoded.tokenVersion === undefined || decoded.tokenVersion !== currentVersion) {
+      return res.status(401).json({
+        success: false,
+        message: "Session has been invalidated or superseded by a newer login. Please log in again."
+      });
+    }
+
+    if (account.lastLogoutAt && decoded.iat) {
+      const tokenIssuedMs = decoded.iat * 1000;
+      const lastLogoutMs = new Date(account.lastLogoutAt).getTime();
+      // Allow 1000ms clock skew buffer
+      if (tokenIssuedMs < (lastLogoutMs - 1000)) {
+        return res.status(401).json({
+          success: false,
+          message: "Session has expired or user has logged out. Please log in again."
         });
       }
+    }
 
-      if (account.lastLogoutAt && decoded.iat) {
-        const tokenIssuedMs = decoded.iat * 1000;
-        const lastLogoutMs = new Date(account.lastLogoutAt).getTime();
-        // Allow 1000ms clock skew buffer
-        if (tokenIssuedMs < (lastLogoutMs - 1000)) {
-          return res.status(401).json({
-            message: "Session has expired or user has logged out. Please log in again."
-          });
-        }
+    if (account.passwordChangedAt && decoded.iat) {
+      const tokenIssuedMs = decoded.iat * 1000;
+      const passwordChangedMs = new Date(account.passwordChangedAt).getTime();
+      if (tokenIssuedMs < (passwordChangedMs - 1000)) {
+        return res.status(401).json({
+          success: false,
+          message: "Password was recently changed. Please log in again."
+        });
       }
     }
 
-    next();
+    // Enforce post-authentication progressive throttling and per-user rate limiting
+    authenticatedSlowDown(req, res, (slowErr) => {
+      if (slowErr) return next(slowErr);
+      authenticatedLimiter(req, res, next);
+    });
 
   } catch (error) {
     res.status(401).json({

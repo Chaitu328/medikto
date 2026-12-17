@@ -34,8 +34,8 @@ export const Header: React.FC<Props> = ({ activeSection, onNavigate }) => {
       id="site-header"
       className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled
-          ? 'bg-[#050B14]/90 backdrop-blur-xl border-b border-white/10 shadow-[0_10px_40px_rgba(0,0,0,0.35)]'
-          : 'bg-[#050B14]/65 backdrop-blur-md border-b border-white/5'
+          ? 'bg-white/95 backdrop-blur-xl border-b border-slate-200/90 shadow-[0_8px_30px_rgba(15,23,42,0.06)]'
+          : 'bg-[#FBFBF9]/85 backdrop-blur-md border-b border-slate-200/60'
       }`}
     >
       <div className="h-20 w-full px-6 max-w-7xl mx-auto flex items-center justify-between gap-6">
@@ -46,9 +46,9 @@ export const Header: React.FC<Props> = ({ activeSection, onNavigate }) => {
             e.preventDefault();
             onNavigate('home');
           }}
-          className="flex items-center gap-2.5 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded-lg"
+          className="flex items-center gap-2.5 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0057B8] rounded-lg"
         >
-          <div className="w-9 h-9 rounded-xl bg-white/95 p-1 flex items-center justify-center shadow-sm">
+          <div className="w-9 h-9 rounded-xl bg-white border border-slate-200/90 p-1 flex items-center justify-center shadow-sm">
             <Image
               src="/images/medikto_icon_trimmed.png"
               alt="Medikto icon"
@@ -58,7 +58,7 @@ export const Header: React.FC<Props> = ({ activeSection, onNavigate }) => {
               priority
             />
           </div>
-          <span className="text-lg font-extrabold tracking-tight text-white">
+          <span className="text-lg font-extrabold tracking-tight text-[#0F172A]">
             Medikto
           </span>
         </a>
@@ -66,7 +66,7 @@ export const Header: React.FC<Props> = ({ activeSection, onNavigate }) => {
         <nav
           id="desktop-nav"
           aria-label="Primary navigation"
-          className="hidden md:flex items-center gap-1 bg-white/5 border border-white/10 rounded-full px-2 py-1.5"
+          className="hidden md:flex items-center gap-1 bg-slate-100/80 border border-slate-200/80 rounded-full px-2 py-1.5"
         >
           {navItems.map((item) => {
             const isActive = activeSection === item.id;
@@ -80,8 +80,8 @@ export const Header: React.FC<Props> = ({ activeSection, onNavigate }) => {
                 }}
                 className={`px-4 py-1.5 rounded-full text-xs font-semibold tracking-tight transition-all ${
                   isActive
-                    ? 'bg-white text-[#050B14] shadow-sm'
-                    : 'text-slate-300 hover:text-white hover:bg-white/10'
+                    ? 'bg-white text-[#0057B8] shadow-sm border border-slate-200/60'
+                    : 'text-[#475569] hover:text-[#0F172A] hover:bg-white/70'
                 }`}
               >
                 {item.label}
@@ -95,16 +95,16 @@ export const Header: React.FC<Props> = ({ activeSection, onNavigate }) => {
             href={ADMIN_PORTAL_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="hidden sm:inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full border border-white/15 bg-white/5 text-slate-100 hover:bg-white/15 font-semibold text-xs transition-all"
+            className="hidden sm:inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full border border-slate-200 bg-white text-[#0F172A] hover:bg-[#EFF6FF] hover:border-[#BFDBFE] hover:text-[#0057B8] font-semibold text-xs transition-all shadow-sm"
           >
-            <Building2 className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+            <Building2 className="w-3.5 h-3.5 text-[#0057B8]" aria-hidden="true" />
             <span>Hospital Portal</span>
           </a>
 
           <button
             type="button"
             onClick={() => onNavigate('contact')}
-            className="hidden sm:inline-flex items-center justify-center gap-1 h-10 px-5 rounded-full bg-gradient-to-r from-[#0EA5E9] to-[#006591] hover:from-[#38BDF8] hover:to-[#0284C7] text-white font-semibold text-xs shadow-[0_6px_24px_rgba(14,165,233,0.35)] transition-all"
+            className="hidden sm:inline-flex items-center justify-center gap-1 h-10 px-5 rounded-full bg-[#0057B8] hover:bg-[#004494] text-white font-semibold text-xs shadow-[0_6px_18px_rgba(0,87,184,0.22)] transition-all"
           >
             <span>Get Access</span>
             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -117,7 +117,7 @@ export const Header: React.FC<Props> = ({ activeSection, onNavigate }) => {
             aria-controls="mobile-nav-drawer"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="md:hidden w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center border border-white/15 hover:bg-white/20 transition-colors"
+            className="md:hidden w-10 h-10 rounded-full bg-white text-[#0F172A] flex items-center justify-center border border-slate-200 hover:bg-slate-50 transition-colors shadow-sm"
           >
             {mobileMenuOpen ? (
               <X className="w-5 h-5" aria-hidden="true" />
@@ -131,7 +131,7 @@ export const Header: React.FC<Props> = ({ activeSection, onNavigate }) => {
       {mobileMenuOpen && (
         <div
           id="mobile-nav-drawer"
-          className="md:hidden bg-[#081221] border-b border-white/10 px-6 py-5 space-y-1 shadow-2xl animate-fadeIn"
+          className="md:hidden bg-white border-b border-slate-200 px-6 py-5 space-y-1 shadow-xl animate-fadeIn"
         >
           {navItems.map((item) => (
             <a
@@ -142,10 +142,10 @@ export const Header: React.FC<Props> = ({ activeSection, onNavigate }) => {
                 onNavigate(item.id);
                 setMobileMenuOpen(false);
               }}
-              className="flex items-center justify-between py-3 text-sm font-semibold text-slate-200 hover:text-sky-400 border-b border-white/10"
+              className="flex items-center justify-between py-3 text-sm font-semibold text-[#0F172A] hover:text-[#0057B8] border-b border-slate-100"
             >
               <span>{item.label}</span>
-              <ChevronRight className="w-4 h-4 text-slate-500" aria-hidden="true" />
+              <ChevronRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
             </a>
           ))}
 
@@ -154,9 +154,9 @@ export const Header: React.FC<Props> = ({ activeSection, onNavigate }) => {
               href={ADMIN_PORTAL_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center justify-center gap-1.5 h-10 rounded-full border border-white/15 bg-white/5 text-white font-semibold text-xs"
+              className="inline-flex items-center justify-center gap-1.5 h-10 rounded-full border border-slate-200 bg-slate-50 text-[#0F172A] font-semibold text-xs"
             >
-              <Building2 className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+              <Building2 className="w-3.5 h-3.5 text-[#0057B8]" aria-hidden="true" />
               <span>Hospital Portal</span>
             </a>
             <button
@@ -165,7 +165,7 @@ export const Header: React.FC<Props> = ({ activeSection, onNavigate }) => {
                 onNavigate('contact');
                 setMobileMenuOpen(false);
               }}
-              className="inline-flex items-center justify-center h-10 rounded-full bg-gradient-to-r from-[#0EA5E9] to-[#006591] text-white font-semibold text-xs"
+              className="inline-flex items-center justify-center h-10 rounded-full bg-[#0057B8] hover:bg-[#004494] text-white font-semibold text-xs"
             >
               Get Access
             </button>

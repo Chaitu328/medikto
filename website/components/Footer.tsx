@@ -18,7 +18,7 @@ export const Footer: React.FC<Props> = ({ onNavigate }) => {
   return (
     <footer
       id="site-footer"
-      className="w-full bg-[#050B14] text-slate-300 border-t border-white/10"
+      className="w-full bg-[#0F172A] text-slate-300 border-t border-slate-800"
     >
       <div className="w-full px-6 max-w-7xl mx-auto pt-16 pb-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-white/10">

@@ -24,7 +24,7 @@ const instrumentSerif = Instrument_Serif({
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID;
 
 export const viewport: Viewport = {
-  themeColor: '#006591',
+  themeColor: '#0057B8',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,

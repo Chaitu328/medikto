@@ -5,6 +5,20 @@ const CaretakerInvite = require("../models/caretakerInviteModel");
 const { sendInviteEmail, sendGuardianCredentials } = require("../utils/emailHelper");
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");
+const {
+  checkAccountLockout,
+  recordFailedLoginAttempt,
+  clearFailedLoginAttempts,
+  signSessionToken,
+} = require("../utils/loginSecurity");
+const {
+  BCRYPT_ROUNDS,
+  validatePassword,
+  appendPasswordHistory,
+  generateStrongTempPassword,
+} = require("../utils/passwordPolicy");
+const { signMfaChallengeToken } = require("../utils/mfaSecurity");
+const { recordAbuseEvent } = require("../middlewares/rateLimiter");
 
 // ================= VERIFY OTP / FIREBASE LOGIN =================
 exports.verifyOTP = async (req, res) => {
@@ -46,11 +60,7 @@ console.log(user.role);
 console.log("===============");
 
     // Generate App JWT Token
-    const appToken = jwt.sign(
-      { id: user._id, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
+    const appToken = signSessionToken(user);
 
     res.json({
       success: true,
@@ -70,37 +80,115 @@ exports.register = async (req, res) => {
   try {
     const { full_name, mobile_number, email, token } = req.body;
 
-    let phone = mobile_number || req.body.phone;
-    if (token) {
-      const decodedToken = await admin.auth().verifyIdToken(token);
-      phone = decodedToken.phone_number;
+    // Enforce server-side OTP verification via Firebase Phone Auth ID token
+    if (!token || typeof token !== "string" || !token.trim()) {
+      return res.status(400).json({
+        success: false,
+        code: "OTP_VERIFICATION_REQUIRED",
+        message: "OTP verification token is required to complete registration."
+      });
     }
 
-    if (!phone) {
-      return res.status(400).json({ message: "Phone number is required" });
+    let decodedToken;
+    try {
+      decodedToken = await admin.auth().verifyIdToken(token.trim(), true);
+    } catch (verifyErr) {
+      return res.status(401).json({
+        success: false,
+        code: "INVALID_OTP_TOKEN",
+        message: "Invalid or expired OTP verification token. Please verify your phone number again."
+      });
     }
 
-    const name = full_name || req.body.firstName || req.body.name;
-    if (!name) {
-      return res.status(400).json({ message: "Name is required" });
+    const verifiedPhone = decodedToken.phone_number;
+    const signInProvider = decodedToken.firebase?.sign_in_provider;
+
+    if (!verifiedPhone || (signInProvider && signInProvider !== "phone")) {
+      return res.status(401).json({
+        success: false,
+        code: "INVALID_OTP_TOKEN",
+        message: "Phone OTP verification is required before registering an account."
+      });
     }
 
-    // Check if user already exists
-    let user = await User.findOne({ phone });
+    // Ensure OTP verification is fresh (within 15 minutes) to prevent token replay
+    const maxOtpAgeSeconds = Number(process.env.OTP_TOKEN_MAX_AGE_SECONDS) || 900;
+    if (decodedToken.auth_time) {
+      const tokenAgeSeconds = Math.floor(Date.now() / 1000) - decodedToken.auth_time;
+      if (tokenAgeSeconds > maxOtpAgeSeconds) {
+        return res.status(401).json({
+          success: false,
+          code: "OTP_EXPIRED",
+          message: "OTP verification has expired. Please request a new OTP."
+        });
+      }
+    }
+
+    // If client supplied a phone number in body, ensure it matches the OTP-verified phone number
+    const submittedPhone = mobile_number || req.body.phone;
+    if (submittedPhone) {
+      const normalizeDigits = (val) => String(val).replace(/\D/g, "");
+      const submittedDigits = normalizeDigits(submittedPhone);
+      const verifiedDigits = normalizeDigits(verifiedPhone);
+      if (
+        submittedDigits &&
+        verifiedDigits &&
+        submittedDigits !== verifiedDigits &&
+        !verifiedDigits.endsWith(submittedDigits)
+      ) {
+        return res.status(400).json({
+          success: false,
+          code: "PHONE_MISMATCH",
+          message: "Submitted phone number does not match the OTP-verified phone number."
+        });
+      }
+    }
+
+    const phone = verifiedPhone;
+
+    const name = String(full_name || req.body.firstName || req.body.name || "").trim();
+    if (!name || name.length < 2 || name.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Name is required and must be between 2 and 100 characters."
+      });
+    }
+
+    const normalizedEmail = email ? String(email).trim().toLowerCase() : undefined;
+    if (normalizedEmail) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (normalizedEmail.length > 120 || !emailRegex.test(normalizedEmail)) {
+        return res.status(400).json({
+          success: false,
+          message: "Please provide a valid email address."
+        });
+      }
+    }
+
+    // Check if user already exists by phone, Firebase UID, or email (prevents duplicate accounts)
+    const duplicateClauses = [
+      { phone },
+      ...(decodedToken.uid ? [{ firebaseUid: decodedToken.uid }] : []),
+      ...(normalizedEmail ? [{ email: normalizedEmail }] : []),
+    ];
+    let user = await User.findOne({ $or: duplicateClauses });
     if (user) {
-      return res.status(400).json({ message: "User with this phone number already exists. Please log in." });
+      const msg =
+        normalizedEmail && user.email === normalizedEmail && user.phone !== phone
+          ? "An account with this email address already exists. Please log in."
+          : "User with this phone number already exists. Please log in.";
+      return res.status(400).json({ success: false, message: msg });
     }
 
-    // Create the user with consent record
+    // Create the user with consent record (role is always hardcoded to "patient")
     const termsAccepted = req.body.termsAccepted === true || req.body.termsAccepted === "true";
     const privacyPolicyAccepted = req.body.privacyPolicyAccepted === true || req.body.privacyPolicyAccepted === "true";
     const termsVersion = req.body.termsVersion || "1.0";
     const privacyPolicyVersion = req.body.privacyPolicyVersion || "1.0";
 
-    const normalizedEmail = email ? email.trim().toLowerCase() : undefined;
-
     user = await User.create({
       phone,
+      firebaseUid: decodedToken.uid,
       firstName: name,
       email: normalizedEmail,
       role: "patient",
@@ -114,14 +202,19 @@ exports.register = async (req, res) => {
       accountStatus: "active"
     });
 
+    recordAbuseEvent("registration", {
+      path: req.originalUrl || "/api/auth/register",
+      ip: req.ip || "unknown",
+    });
+
     // If caretaker details are provided during patient registration
     const { caretakerEmail, caretakerName, caretakerRelation, caretakerPhone } = req.body;
     if (caretakerEmail && caretakerName) {
       try {
         let caretaker = await User.findOne({ email: caretakerEmail.trim().toLowerCase() });
-        const temporaryPassword = crypto.randomBytes(4).toString("hex") + "@1";
+        const temporaryPassword = generateStrongTempPassword(16);
         if (!caretaker) {
-          const hashedPassword = await bcrypt.hash(temporaryPassword, 10);
+          const hashedPassword = await bcrypt.hash(temporaryPassword, BCRYPT_ROUNDS);
           caretaker = await User.create({
             firstName: caretakerName,
             email: caretakerEmail.trim().toLowerCase(),
@@ -158,11 +251,7 @@ exports.register = async (req, res) => {
     await linkPendingCaretakerInvites(user);
 
     // Generate App JWT Token
-    const appToken = jwt.sign(
-      { id: user._id, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
+    const appToken = signSessionToken(user);
 
     res.status(201).json({
       success: true,
@@ -287,43 +376,79 @@ exports.adminLogin = async (req, res) => {
     const { email, password } = req.body;
 
     if (!email || !password) {
-      return res.status(400).json({ message: "Email and password are required" });
+      return res.status(400).json({ success: false, message: "Email and password are required" });
     }
 
-    // 1. Find user by email
-    const user = await User.findOne({ email });
+    const cleanEmail = String(email).trim().toLowerCase();
+
+    // 1. Find user by normalized email
+    const user = await User.findOne({ email: cleanEmail });
     if (!user) {
-      return res.status(401).json({ message: "Invalid credentials" });
+      return res.status(401).json({ success: false, message: "Invalid credentials" });
     }
 
-    // 2. Compare password
+    // 2. Check if account is temporarily locked due to brute-force attempts
+    if (checkAccountLockout(user, res)) {
+      return;
+    }
+
+    // 3. Compare password
     const isPasswordMatch = await bcrypt.compare(password, user.password || "");
     if (!isPasswordMatch) {
-      return res.status(401).json({ message: "Invalid credentials" });
+      const attemptInfo = await recordFailedLoginAttempt(user);
+      if (attemptInfo.locked) {
+        res.set("Retry-After", String(attemptInfo.lockDurationSeconds));
+        return res.status(423).json({
+          success: false,
+          code: "ACCOUNT_LOCKED",
+          retryAfterSeconds: attemptInfo.lockDurationSeconds,
+          message: `Too many failed login attempts. Account locked for ${attemptInfo.lockDurationMinutes} minutes.`,
+        });
+      }
+      return res.status(401).json({
+        success: false,
+        message: "Invalid credentials",
+      });
     }
 
-    // 3. Check if user is admin
+    // 4. Check if user is admin
     if (user.role !== "admin") {
-      return res.status(403).json({ message: "Unauthorized" });
+      return res.status(403).json({ success: false, message: "Unauthorized" });
     }
 
+    if (!user.isVerified || user.accountStatus === "disabled") {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been disabled. Please contact the Super Admin.",
+      });
+    }
 
-    if (!user.isVerified) {
-  return res.status(403).json({
-    success: false,
-    message: "Your account has been disabled. Please contact the Super Admin.",
-  });
-}
-    // 4. Generate JWT token
-    const token = jwt.sign(
-      { id: user._id, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
+    // 5. If MFA is enabled, issue a short-lived MFA challenge token (step 2 required)
+    if (user.mfaEnabled && user.mfaSecretEnc) {
+      clearFailedLoginAttempts(user);
+      await user.save();
+      const mfaToken = signMfaChallengeToken(user);
+      return res.json({
+        success: true,
+        mfaRequired: true,
+        mfaToken,
+        message: "Enter the 6-digit code from your authenticator app to complete sign in.",
+      });
+    }
+
+    // 6. Clear failed attempts & rotate tokenVersion to invalidate all previously issued tokens
+    clearFailedLoginAttempts(user);
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+    await user.save();
+
+    // 7. Generate fresh JWT token bound to the new tokenVersion
+    const token = signSessionToken(user);
 
     res.json({
       success: true,
       message: "Login successful",
+      mustChangePassword: Boolean(user.mustChangePassword),
+      mfaSetupRequired: !user.mfaEnabled,
       token,
       user: {
         _id: user._id,
@@ -331,7 +456,8 @@ exports.adminLogin = async (req, res) => {
         email: user.email,
         phone: user.phone,
         role: user.role,
-        hospital: user.hospital
+        hospital: user.hospital,
+        mfaEnabled: Boolean(user.mfaEnabled)
       }
     });
 
@@ -346,31 +472,54 @@ exports.changePassword = async (req, res) => {
     const { oldPassword, newPassword } = req.body;
 
     if (!oldPassword || !newPassword) {
-      return res.status(400).json({ message: "Old password and new password are required" });
+      return res.status(400).json({ success: false, message: "Old password and new password are required" });
     }
 
     // 1. Find logged-in admin
     const user = await User.findById(req.user.id);
     if (!user) {
-      return res.status(404).json({ message: "User not found" });
+      return res.status(404).json({ success: false, message: "User not found" });
     }
 
     // 2. Verify old password
     const isPasswordMatch = await bcrypt.compare(oldPassword, user.password || "");
     if (!isPasswordMatch) {
-      return res.status(401).json({ message: "Old password is incorrect" });
+      return res.status(401).json({ success: false, message: "Old password is incorrect" });
     }
 
-    // 3. Hash new password
-    const hashedNewPassword = await bcrypt.hash(newPassword, 10);
+    // 3. Enforce strong server-side password policy & history
+    const policyCheck = await validatePassword(newPassword, {
+      user,
+      currentPasswordHash: user.password,
+      passwordHistory: user.passwordHistory,
+    });
+    if (!policyCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        code: policyCheck.code,
+        message: policyCheck.message,
+        errors: policyCheck.errors,
+      });
+    }
 
-    // 4. Update password
+    // 4. Hash new password and record previous hash in history
+    const hashedNewPassword = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+
+    // 5. Update password and rotate tokenVersion to invalidate all existing sessions
+    user.passwordHistory = appendPasswordHistory(user.passwordHistory, user.password);
     user.password = hashedNewPassword;
+    user.mustChangePassword = false;
+    user.isFirstLogin = false;
+    user.passwordChangedAt = new Date();
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
     await user.save();
+
+    const newToken = signSessionToken(user);
 
     res.json({
       success: true,
-      message: "Password changed successfully"
+      message: "Password changed successfully",
+      token: newToken
     });
 
   } catch (err) {
@@ -401,6 +550,9 @@ exports.toggleAdminStatus = async (req, res) => {
     }
 
     admin.isVerified = isVerified;
+    if (!isVerified) {
+      admin.tokenVersion = (admin.tokenVersion || 0) + 1;
+    }
     await admin.save();
 
     res.json({
@@ -623,11 +775,7 @@ exports.completeGoogleRegistration = async (req, res) => {
     await linkPendingCaretakerInvites(user);
 
     // Generate App JWT Token
-    const appToken = jwt.sign(
-      { id: user._id, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
+    const appToken = signSessionToken(user);
 
     return res.status(201).json({
       success: true,
@@ -655,13 +803,19 @@ exports.logout = async (req, res) => {
     }
 
     const now = new Date();
-    // Update User model (patients, hospital admins, guardians)
-    let updated = await User.findByIdAndUpdate(userId, { lastLogoutAt: now });
+    // Update User model (patients, hospital admins, guardians) and rotate tokenVersion
+    let updated = await User.findByIdAndUpdate(userId, {
+      $set: { lastLogoutAt: now },
+      $inc: { tokenVersion: 1 },
+    });
 
     // If not found in User, update SuperAdmin model
     if (!updated) {
       const SuperAdmin = require("../models/SuperadminModel");
-      await SuperAdmin.findByIdAndUpdate(userId, { lastLogoutAt: now });
+      await SuperAdmin.findByIdAndUpdate(userId, {
+        $set: { lastLogoutAt: now },
+        $inc: { tokenVersion: 1 },
+      });
     }
 
     return res.json({

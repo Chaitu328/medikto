@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlertCircle,
   Check,
@@ -20,7 +20,9 @@ export const ContactSection: React.FC = () => {
     phone: '',
     email: '',
     description: '',
+    website: '', // hidden honeypot field
   });
+  const formStartedAt = useRef<number>(Date.now());
 
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -42,7 +44,10 @@ export const ContactSection: React.FC = () => {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          formStartedAt: formStartedAt.current,
+        }),
       });
 
       const data = await res.json();
@@ -53,11 +58,13 @@ export const ContactSection: React.FC = () => {
 
       setStatus('success');
       trackContactSubmit('Public Contact Form');
+      formStartedAt.current = Date.now();
       setFormData({
         name: '',
         phone: '',
         email: '',
         description: '',
+        website: '',
       });
     } catch (err: unknown) {
       const msg =
@@ -188,6 +195,17 @@ export const ContactSection: React.FC = () => {
               )}
 
               <form onSubmit={handleSubmit} noValidate className="space-y-4">
+                {/* Hidden honeypot field to trap automated form spam */}
+                <input
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  value={formData.website}
+                  onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+                  className="hidden"
+                />
                 <div>
                   <label
                     htmlFor="contact-name"

@@ -4,6 +4,7 @@ const Hospital = require("../models/hospitalModel");
 const HospitalLinkOTP = require("../models/hospitalLinkOtpModel");
 const Notification = require("../models/notificationModel");
 const bcrypt = require("bcrypt");
+const { BCRYPT_ROUNDS, generateStrongTempPassword } = require("../utils/passwordPolicy");
 const crypto = require("crypto");
 const axios = require("axios");
 const { sendPushNotification } = require("../utils/notificationHelper");
@@ -587,18 +588,21 @@ exports.createHospitalWithAdmin = async (req, res) => {
       return res.status(400).json({ message: "A user with this phone number already exists" });
     }
 
-    // 5. Generate and hash temporary password for admin
-    const temporaryPassword = crypto.randomBytes(4).toString("hex") + "@1";
-    const hashedPassword = await bcrypt.hash(temporaryPassword, 10);
+    // 5. Generate and hash strong temporary password for admin
+    const temporaryPassword = generateStrongTempPassword(16);
+    const hashedPassword = await bcrypt.hash(temporaryPassword, BCRYPT_ROUNDS);
 
-    // 6. Create Hospital Admin User with password
+    // 6. Create Hospital Admin User with forced first-login password change
     const adminUser = await User.create({
       firstName: adminFirstName,
       phone: adminPhone,
       email: adminEmail ? adminEmail.trim().toLowerCase() : undefined,
       password: hashedPassword,
       role: "admin",
-      isVerified: true
+      isVerified: true,
+      accountStatus: "active",
+      mustChangePassword: true,
+      isFirstLogin: true,
     });
 
     // 7. Create Hospital and link to admin (creatable without any patient assigned)

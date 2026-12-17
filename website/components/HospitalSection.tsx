@@ -28,7 +28,7 @@ export const HospitalSection: React.FC = () => {
   return (
     <section
       id="for-hospitals"
-      className="section-lazy py-20 lg:py-28 bg-gradient-to-b from-[#050B14] via-[#08192C] to-[#050B14] text-white border-b border-white/10"
+      className="section-lazy py-20 lg:py-28 bg-[#0F172A] text-white border-b border-slate-800"
     >
       <div className="w-full px-6 max-w-7xl mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
@@ -77,7 +77,7 @@ export const HospitalSection: React.FC = () => {
                 href={ADMIN_PORTAL_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 h-12 px-7 rounded-full bg-gradient-to-r from-[#0EA5E9] to-[#006591] hover:from-[#38BDF8] hover:to-[#0284C7] text-white font-bold text-sm shadow-[0_10px_30px_rgba(14,165,233,0.35)] transition-all"
+                className="inline-flex items-center gap-2 h-12 px-7 rounded-full bg-[#0057B8] hover:bg-[#0066CC] text-white font-bold text-sm shadow-lg transition-all"
               >
                 <span>Open Hospital Admin Portal</span>
                 <ArrowUpRight className="w-4 h-4" aria-hidden="true" />

@@ -12,6 +12,15 @@ export default function GuardianChangePassword() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
 
+  const passwordRules = {
+    minLength: newPassword.length >= 12,
+    uppercase: /[A-Z]/.test(newPassword),
+    lowercase: /[a-z]/.test(newPassword),
+    number: /[0-9]/.test(newPassword),
+    special: /[!@#$%^&*(),.?":{}|<>_\-\\[\];'`~+/=]/.test(newPassword),
+  };
+  const allRulesMet = Object.values(passwordRules).every(Boolean);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
@@ -21,8 +30,8 @@ export default function GuardianChangePassword() {
       return;
     }
 
-    if (newPassword.length < 6) {
-      setError("New password must be at least 6 characters long.");
+    if (!allRulesMet) {
+      setError("Password must be at least 12 characters and include uppercase, lowercase, a number, and a special character.");
       return;
     }
 
@@ -40,6 +49,9 @@ export default function GuardianChangePassword() {
       });
 
       if (res.data?.success !== false) {
+        if (res.data?.token) {
+          localStorage.setItem("token", res.data.token);
+        }
         setSuccess(true);
         // Update local user object
         try {
@@ -139,12 +151,29 @@ export default function GuardianChangePassword() {
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Enter at least 6 characters"
+                placeholder="Enter at least 12 characters"
                 required
-                minLength={6}
+                minLength={12}
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm transition-all text-gray-800 placeholder:text-gray-400"
               />
               <KeyRound size={16} className="absolute left-3.5 top-3 text-gray-400" />
+            </div>
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-[11px]">
+              {[
+                { ok: passwordRules.minLength, label: "12+ characters" },
+                { ok: passwordRules.uppercase, label: "Uppercase (A-Z)" },
+                { ok: passwordRules.lowercase, label: "Lowercase (a-z)" },
+                { ok: passwordRules.number, label: "Number (0-9)" },
+                { ok: passwordRules.special, label: "Special (!@#$...)" },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className={`flex items-center gap-1.5 ${item.ok ? "text-emerald-600 font-semibold" : "text-gray-400"}`}
+                >
+                  <CheckCircle2 size={12} className={item.ok ? "text-emerald-500" : "text-gray-300"} />
+                  <span>{item.label}</span>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -159,7 +188,7 @@ export default function GuardianChangePassword() {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter new password"
                 required
-                minLength={6}
+                minLength={12}
                 className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm transition-all text-gray-800 placeholder:text-gray-400"
               />
               <KeyRound size={16} className="absolute left-3.5 top-3 text-gray-400" />

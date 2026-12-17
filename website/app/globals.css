@@ -5,10 +5,14 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     --background: #FBFBF9;
     --foreground: #0F172A;
     --surface: #FFFFFF;
-    --muted: #F3F5F8;
+    --muted: #F4F7FB;
+    --brand-blue: #0057B8;
+    --brand-blue-hover: #004494;
+    --brand-ice: #EFF6FF;
     --brand-teal: #006591;
     --brand-sage: #0F766E;
     --border-hairline: #E2E8F0;
@@ -98,10 +102,27 @@
   font-family: var(--font-serif), Georgia, serif;
 }
 
-/* Rich glass surface utility */
+/* Rich glass surface utilities */
+.glass-light {
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+}
+
 .glass-dark {
-  background: rgba(11, 20, 34, 0.72);
+  background: rgba(15, 23, 42, 0.82);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+@media (forced-colors: active) {
+  .glass-light,
+  .glass-dark {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+  }
 }
