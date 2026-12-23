@@ -113,7 +113,7 @@ class _SubscriptionPlansDialogState extends ConsumerState<SubscriptionPlansDialo
 
     try {
       final orderRes = await ref.read(profileProvider).createPaymentOrder(
-            amount: 50000, // ₹500 in paise
+            amount: 19900, // ₹199 in paise
             plan: "premium",
           );
 
@@ -133,7 +133,7 @@ class _SubscriptionPlansDialogState extends ConsumerState<SubscriptionPlansDialo
 
       final options = {
         'key': orderData['key_id'] ?? 'rzp_test_Tcayw2QOeSxMyh',
-        'amount': orderData['amount'] ?? 50000,
+        'amount': orderData['amount'] ?? 19900,
         'name': 'Medikto Health Platform',
         'order_id': _currentOrderId,
         'description': 'Medikto Premium Subscription (1 Month)',
@@ -276,7 +276,7 @@ class _SubscriptionPlansDialogState extends ConsumerState<SubscriptionPlansDialo
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     Text(
-                      "₹500",
+                      "₹199",
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
@@ -293,14 +293,39 @@ class _SubscriptionPlansDialogState extends ConsumerState<SubscriptionPlansDialo
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      "₹1000",
+                      "₹500",
                       style: TextStyle(
                         fontSize: 14,
                         color: colors.textSecondary,
                         decoration: TextDecoration.lineThrough,
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.redAccent.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        "60% OFF",
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.redAccent,
+                        ),
+                      ),
+                    ),
                   ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  "First 3 Months FREE for new subscribers",
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: colors.accent,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 const Divider(height: 1),
@@ -343,7 +368,7 @@ class _SubscriptionPlansDialogState extends ConsumerState<SubscriptionPlansDialo
                       Icon(Icons.payment, size: 20),
                       SizedBox(width: 8),
                       Text(
-                        "Pay with Razorpay (₹500)",
+                        "Pay with Razorpay (₹199)",
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,

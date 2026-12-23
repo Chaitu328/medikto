@@ -164,7 +164,7 @@ class _PremiumPlansScreenState extends ConsumerState<PremiumPlansScreen> {
           builder: (context) => _SuccessDialog(
             surfaceColor: colors.card,
             title: "Free Trial Activated!",
-            subtitle: "You now have 30 days of free Premium access.",
+            subtitle: "You now have 90 days (3 months) of free Premium access.",
           ),
         );
 
@@ -206,7 +206,7 @@ class _PremiumPlansScreenState extends ConsumerState<PremiumPlansScreen> {
       try {
         final profile = ref.read(getProfileProvider).value?.data as ProfileModel?;
         final orderRes = await ref.read(profileProvider).createPaymentOrder(
-              amount: 50000, // ₹500 in paise
+              amount: 19900, // ₹199 in paise
               plan: "premium",
             );
 
@@ -231,7 +231,7 @@ class _PremiumPlansScreenState extends ConsumerState<PremiumPlansScreen> {
 
         final options = {
           'key': orderData['key_id'] ?? 'rzp_test_Tcayw2QOeSxMyh',
-          'amount': orderData['amount'] ?? 50000,
+          'amount': orderData['amount'] ?? 19900,
           'name': 'Medikto Health Platform',
           'order_id': _currentOrderId,
           'description': 'Medikto Premium Subscription (1 Month)',
@@ -448,7 +448,7 @@ class _PremiumPlansScreenState extends ConsumerState<PremiumPlansScreen> {
                 isCurrent = true;
                 onPressed = null;
               } else if (status.canClaimTrial) {
-                buttonText = "Start 1 Month Free Trial";
+                buttonText = "Start 3 Months Free Trial";
                 onPressed = () => _handleStartFreeTrial(colors);
               } else {
                 buttonText = "Upgrade to Premium (${selectedPlan.priceText})";
@@ -609,7 +609,7 @@ class _PlanCard extends StatelessWidget {
                       children: [
                         // Struck-through Regular Price
                         Text(
-                          "₹1,000/month",
+                          "₹500/month",
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
@@ -620,7 +620,7 @@ class _PlanCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        // 50% OFF Badge
+                        // 60% OFF Badge
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
@@ -629,7 +629,7 @@ class _PlanCard extends StatelessWidget {
                             border: Border.all(color: Colors.redAccent.withOpacity(0.4)),
                           ),
                           child: const Text(
-                            "50% OFF",
+                            "60% OFF",
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
@@ -640,10 +640,10 @@ class _PlanCard extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    // ₹500 / per month
+                    // ₹199 / per month
                     RichText(
                       text: TextSpan(
-                        text: "₹500/ ",
+                        text: "₹199/ ",
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,
@@ -663,7 +663,7 @@ class _PlanCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
 
-                    // 1 MONTH FREE TRIAL Highlight
+                    // 3 MONTHS FREE TRIAL Highlight
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
@@ -681,7 +681,7 @@ class _PlanCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            "1 MONTH FREE TRIAL",
+                            "3 MONTHS FREE TRIAL",
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
@@ -788,7 +788,7 @@ class _TrialConfirmationDialog extends StatelessWidget {
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
-                "1 Month FREE Trial",
+                "First 3 Months FREE",
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -798,7 +798,7 @@ class _TrialConfirmationDialog extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              "Then ₹500/month\n50% OFF regular ₹1,000/month",
+              "Then ₹199/month\n60% OFF regular ₹500/month",
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 15,

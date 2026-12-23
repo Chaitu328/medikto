@@ -35,6 +35,7 @@ class ApiUrls {
   static const String addSugar = "/vitals/sugar";
   static const String getVitals = "/vitals";
   static const String exportVitalsPdf = "/vitals/export-pdf";
+  static const String exportFullSummaryPdf = "/reports/full-summary-pdf";
   static String updateMedication(String id) => "/medications/$id";
   static String verifyDoseSelfie(String doseId) => "/dose/$doseId/verify";
 

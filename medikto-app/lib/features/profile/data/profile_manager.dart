@@ -161,14 +161,14 @@ class ProfileManager {
     }
   }
 
-  /// START 1-MONTH FREE TRIAL
+  /// START 3-MONTH FREE TRIAL
   Future<ResponseData> startFreeTrial() async {
     Response response;
     try {
       response = await dioClient.ref!.post(ApiUrls.subscriptionTrial);
       if (response.statusCode == 200) {
         return ResponseData(
-          response.data['message'] ?? "1-Month Free Trial activated successfully!",
+          response.data['message'] ?? "3-Month Free Trial activated successfully!",
           ResponseStatus.SUCCESS,
           data: response.data,
         );

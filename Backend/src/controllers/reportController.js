@@ -2,6 +2,12 @@ const { PLAN_LIMITS } = require("../utils/planLimits");
 const { getEffectiveSubscription } = require("./subscriptionController");
 const User = require("../models/userModel");
 const Report = require("../models/reportModel");
+const Medication = require("../models/medicationModel");
+const Dose = require("../models/doseModel");
+const Vitals = require("../models/vitalsModel");
+const Prescription = require("../models/prescriptionModel");
+const axios = require("axios");
+const { generateFullHealthPdfStream } = require("../services/fullHealthPdfService");
 const {
   uploadBufferToS3,
   generateReportKey,
@@ -302,5 +308,195 @@ exports.downloadReportFile = async (req, res) => {
   } catch (err) {
     console.error("Report download error:", err.message);
     return res.status(500).json({ error: err.message });
+  }
+};
+
+// ================= FULL ALL-IN-ONE HEALTH SUMMARY PDF EXPORT =================
+exports.exportFullHealthSummaryPdf = async (req, res) => {
+  try {
+    const parseBool = (val, defaultVal) => {
+      if (val === undefined || val === null || val === "") return defaultVal;
+      return String(val).toLowerCase() === "true" || val === "1";
+    };
+
+    const includeMedications = parseBool(req.query.includeMedications, true);
+    const includeVerification = parseBool(req.query.includeVerification, true);
+    const includeVitals = parseBool(req.query.includeVitals, true);
+    const includeReports = parseBool(req.query.includeReports, true);
+    const includeSelfieThumbnails = parseBool(req.query.includeSelfieThumbnails, false);
+
+    if (!includeMedications && !includeVerification && !includeVitals && !includeReports) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select at least one section to include in the PDF.",
+      });
+    }
+
+    const accessFilter = await buildUserAccessFilter(req, req.query.patientId);
+
+    // Optional date range filter (YYYY-MM-DD)
+    let fromDate = null;
+    let toDate = null;
+    let fromStr = null;
+    let toStr = null;
+
+    if (req.query.from) {
+      const parsed = new Date(String(req.query.from));
+      if (!Number.isNaN(parsed.getTime())) {
+        fromDate = new Date(parsed);
+        fromDate.setHours(0, 0, 0, 0);
+        fromStr = String(req.query.from).slice(0, 10);
+      }
+    }
+    if (req.query.to) {
+      const parsed = new Date(String(req.query.to));
+      if (!Number.isNaN(parsed.getTime())) {
+        toDate = new Date(parsed);
+        toDate.setHours(23, 59, 59, 999);
+        toStr = String(req.query.to).slice(0, 10);
+      }
+    }
+
+    const dateRangeLabel =
+      fromStr && toStr
+        ? `${fromStr} to ${toStr}`
+        : fromStr
+          ? `From ${fromStr}`
+          : toStr
+            ? `Up to ${toStr}`
+            : "All Time";
+
+    // Resolve target patient profile
+    const targetUserId =
+      typeof accessFilter.user === "string" || accessFilter.user?._bsontype
+        ? accessFilter.user
+        : req.user.id;
+
+    const doseQuery = { ...accessFilter, isDeleted: { $ne: true } };
+    if (fromStr || toStr) {
+      doseQuery.date = {};
+      if (fromStr) doseQuery.date.$gte = fromStr;
+      if (toStr) doseQuery.date.$lte = toStr;
+    }
+
+    const vitalsQuery = { ...accessFilter };
+    if (fromDate || toDate) {
+      vitalsQuery.recordedAt = {};
+      if (fromDate) vitalsQuery.recordedAt.$gte = fromDate;
+      if (toDate) vitalsQuery.recordedAt.$lte = toDate;
+    }
+
+    const reportsQuery = { ...accessFilter };
+    if (fromDate || toDate) {
+      reportsQuery.date = {};
+      if (fromDate) reportsQuery.date.$gte = fromDate;
+      if (toDate) reportsQuery.date.$lte = toDate;
+    }
+
+    const prescriptionsQuery = { ...accessFilter };
+    if (fromDate || toDate) {
+      prescriptionsQuery.createdAt = {};
+      if (fromDate) prescriptionsQuery.createdAt.$gte = fromDate;
+      if (toDate) prescriptionsQuery.createdAt.$lte = toDate;
+    }
+
+    const [patient, medications, doses, vitals, reports, prescriptions] = await Promise.all([
+      User.findById(targetUserId)
+        .select("firstName phone email age gender bloodGroup")
+        .lean(),
+      includeMedications
+        ? Medication.find({ ...accessFilter }).sort({ createdAt: -1 }).lean()
+        : Promise.resolve([]),
+      includeVerification
+        ? Dose.find(doseQuery).sort({ date: -1, time: -1 }).limit(150).lean()
+        : Promise.resolve([]),
+      includeVitals
+        ? Vitals.find(vitalsQuery).sort({ recordedAt: -1 }).limit(120).lean()
+        : Promise.resolve([]),
+      includeReports
+        ? Report.find(reportsQuery).sort({ date: -1 }).limit(100).lean()
+        : Promise.resolve([]),
+      includeReports
+        ? Prescription.find(prescriptionsQuery).sort({ createdAt: -1 }).limit(100).lean()
+        : Promise.resolve([]),
+    ]);
+
+    // Optionally download up to 12 most recent selfie thumbnails (non-fatal on error)
+    const selfieThumbnails = [];
+    if (includeVerification && includeSelfieThumbnails && doses.length > 0) {
+      const selfieDoses = doses
+        .filter((d) => d.proofImage && !d.isDeleted)
+        .slice(0, 12);
+
+      const fetched = await Promise.all(
+        selfieDoses.map(async (d) => {
+          try {
+            const url = await resolveFileUrl(d.proofImage);
+            if (!url) return null;
+            const imgRes = await axios.get(url, {
+              responseType: "arraybuffer",
+              timeout: 5000,
+              maxContentLength: 5 * 1024 * 1024,
+            });
+            return {
+              buffer: Buffer.from(imgRes.data),
+              medicineName: d.name || "Medication",
+              timestamp: d.verifiedAt || d.takenAt
+                ? new Date(d.verifiedAt || d.takenAt).toLocaleString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                    day: "2-digit",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : d.date || "-",
+            };
+          } catch {
+            return null;
+          }
+        })
+      );
+
+      for (const item of fetched) {
+        if (item) selfieThumbnails.push(item);
+      }
+    }
+
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const filename = `Medikto_Full_Health_Summary_${todayStr}.pdf`;
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Cache-Control", "no-store");
+
+    return generateFullHealthPdfStream(
+      {
+        patient: patient || {},
+        medications,
+        doses,
+        vitals,
+        reports,
+        prescriptions,
+        selfieThumbnails,
+        filters: {
+          dateRangeLabel,
+          includeMedications,
+          includeVerification,
+          includeVitals,
+          includeReports,
+          includeSelfieThumbnails,
+        },
+      },
+      res
+    );
+  } catch (err) {
+    console.error("Full Health Summary PDF Error:", err.message);
+    if (!res.headersSent) {
+      return res.status(500).json({
+        success: false,
+        message: "Failed to generate health summary PDF.",
+        error: err.message,
+      });
+    }
   }
 };

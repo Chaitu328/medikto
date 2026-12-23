@@ -149,7 +149,7 @@ exports.getPlans = async (req, res) => {
   }
 };
 
-// ================= START 1-MONTH FREE TRIAL =================
+// ================= START 3-MONTH FREE TRIAL =================
 exports.startTrial = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
@@ -165,12 +165,13 @@ exports.startTrial = async (req, res) => {
     if (user.subscriptionDetails?.trialUsed === true) {
       return res.status(400).json({
         success: false,
-        message: "You have already used your 1-month free trial."
+        message: "You have already used your 3-month free trial."
       });
     }
 
+    const trialDays = PLAN_PRICING.premium.trialDurationDays || 90;
     const trialStart = new Date();
-    const trialEnd = new Date(trialStart.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 days trial
+    const trialEnd = new Date(trialStart.getTime() + trialDays * 24 * 60 * 60 * 1000); // 90 days (3 months) trial
 
     user.subscription = "premium";
     user.subscriptionDetails = {
@@ -189,7 +190,7 @@ exports.startTrial = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: "1-Month Free Trial activated successfully!",
+      message: "3-Month Free Trial activated successfully!",
       subscription: effective,
       user: {
         _id: user._id,

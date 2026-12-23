@@ -1,6 +1,7 @@
 const Razorpay = require("razorpay");
 const crypto = require("crypto");
 const User = require("../models/userModel");
+const { PLAN_PRICING } = require("../utils/planLimits");
 
 // Lazy-load Razorpay instance from environment variables
 const getRazorpayInstance = () => {
@@ -23,8 +24,14 @@ exports.createOrder = async (req, res) => {
   try {
     const { amount, currency = "INR", receipt, plan = "premium" } = req.body;
 
-    // Default to ₹500 (50000 paise) if not passed
-    const parsedAmount = amount ? parseInt(amount, 10) : 50000;
+    // Derive authoritative server-side price for Premium (₹199 = 19900 paise)
+    const premiumAmountPaise = (PLAN_PRICING.premium?.payableAmount || 199) * 100;
+    const parsedAmount =
+      String(plan).toLowerCase() === "premium"
+        ? premiumAmountPaise
+        : amount
+          ? parseInt(amount, 10)
+          : premiumAmountPaise;
 
     if (!parsedAmount || isNaN(parsedAmount) || parsedAmount < 100) {
       return res.status(400).json({

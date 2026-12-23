@@ -22,6 +22,7 @@ import 'package:medikto/features/profile/models/profile_model.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:medikto/features/home/notifications/notification_provider.dart';
 import 'package:medikto/features/home/notifications/notification_model.dart';
+import 'package:medikto/features/home/widgets/full_health_pdf_sheet.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -511,6 +512,126 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ]),
               ),
             ),
+            const SliverToBoxAdapter(child: SizedBox(height: 18)),
+
+            /// 6. FULL HEALTH SUMMARY PDF SHARE (AFTER QUICK HEALTH LOOK)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              sliver: SliverToBoxAdapter(
+                child: Builder(
+                  builder: (buttonCtx) => InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () {
+                      Rect? shareOrigin;
+                      final box = buttonCtx.findRenderObject() as RenderBox?;
+                      if (box != null && box.hasSize) {
+                        shareOrigin = box.localToGlobal(Offset.zero) & box.size;
+                      }
+                      FullHealthPdfSheet.show(context, shareOrigin: shareOrigin);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: colors.card,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: colors.accentBorder),
+                        boxShadow: [
+                          BoxShadow(
+                            color: colors.shadowColor,
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 46,
+                            height: 46,
+                            decoration: BoxDecoration(
+                              color: colors.accentSubtle,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Icon(
+                              Icons.picture_as_pdf_rounded,
+                              color: colors.accentPrimary,
+                              size: 24,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        "Share Full Health Report",
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: colors.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Icon(
+                                      Icons.lock_outline_rounded,
+                                      size: 14,
+                                      color: colors.accentPrimary,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  "Reports, vitals, medications & verification in one filtered PDF",
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.accentPrimary,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.ios_share_rounded,
+                                  size: 14,
+                                  color: colors.onAccentPrimary,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  "PDF",
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: colors.onAccentPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
             const SliverToBoxAdapter(child: SizedBox(height: 120)),
           ],
         ),

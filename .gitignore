@@ -19,4 +19,4 @@ yarn-error.log*
 *.ipa
 vapt/*.apk
 vapt/*.ipa
-website/.next/
+website/.next/

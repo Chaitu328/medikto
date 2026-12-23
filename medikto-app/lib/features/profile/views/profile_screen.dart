@@ -710,7 +710,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       title: "Subscription & Plans",
                       subtitle: profile?.isPremium == true
                           ? (profile?.isTrial == true ? "Premium Trial Active" : "Premium Active")
-                          : "Upgrade to Premium (₹500 / month)",
+                          : "Upgrade to Premium (₹199 / month)",
                       trailing: Icons.arrow_forward_ios,
                     ),
                   ],

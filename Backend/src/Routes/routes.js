@@ -83,6 +83,7 @@
     updateReport,
     deleteReport,
     downloadReportFile,
+    exportFullHealthSummaryPdf,
   } = require("../controllers/reportController");
 
   const {
@@ -393,6 +394,7 @@
 
 
   // ================= REPORTS =================
+  router.get("/reports/full-summary-pdf", auth, sensitiveActionLimiter, exportFullHealthSummaryPdf);
   router.post("/reports", auth, auth.blockGuardianWrite, upload.single("file"), uploadReport);
   router.get("/reports", auth, getReports);
   router.get("/reports/type/:type", auth, getReportsByType);
