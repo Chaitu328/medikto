@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
 import 'package:medikto/core/network/base_response.dart';
 import 'package:medikto/core/network/toast_utils.dart';
 import 'package:medikto/features/home/notifications/notification_model.dart';
@@ -82,7 +83,7 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
                           Icon(Icons.notifications_off_outlined, size: 56, color: colors.textMuted),
                           const SizedBox(height: 16),
                           Text(
-                            "No Notifications Yet",
+                            context.l10n.noNotifications,
                             style: TextStyle(color: colors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
                           ),
                           const SizedBox(height: 6),
@@ -116,7 +117,7 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
                         ),
                         TextButton(
                           onPressed: _markAllAsRead,
-                          child: Text("Mark all as read", style: TextStyle(color: colors.accent, fontSize: 12, fontWeight: FontWeight.bold)),
+                          child: Text(context.l10n.markAllAsRead, style: TextStyle(color: colors.accent, fontSize: 12, fontWeight: FontWeight.bold)),
                         )
                       ],
                     ),
@@ -175,7 +176,7 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
         icon: Icon(Icons.arrow_back_ios_new, color: colors.textPrimary, size: 20),
       ),
       title: Text(
-        "Notifications",
+        context.l10n.notifications,
         style: TextStyle(color: colors.textPrimary, fontWeight: FontWeight.bold, fontSize: 20),
       ),
       actions: const [

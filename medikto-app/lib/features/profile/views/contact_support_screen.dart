@@ -71,11 +71,16 @@ class ContactSupportScreen extends StatelessWidget {
         ),
         centerTitle: true,
       ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      body: SafeArea(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
             Text(
               "How can we help you?",
               style: TextStyle(
@@ -121,7 +126,7 @@ class ContactSupportScreen extends StatelessWidget {
               onTap: () => _launchPhone(context),
             ),
 
-            const Spacer(),
+            const SizedBox(height: 24),
 
             // Help note
             Container(
@@ -145,7 +150,10 @@ class ContactSupportScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-          ],
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

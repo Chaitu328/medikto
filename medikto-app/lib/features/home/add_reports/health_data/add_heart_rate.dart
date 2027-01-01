@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
 import 'package:medikto/core/network/base_response.dart';
 import 'package:medikto/core/network/toast_utils.dart';
 import 'package:medikto/core/utils/widgets/custom_appbar.dart';
@@ -193,7 +194,7 @@ class _AddHeartRateScreenState extends ConsumerState<AddHeartRateScreen> {
 
     final List<FormFieldModel> hrFields = [
       FormFieldModel(
-        title: "Heart Rate",
+        title: context.l10n.heartRate,
         hint: "72",
         suffix: Text(
           "BPM",
@@ -207,7 +208,7 @@ class _AddHeartRateScreenState extends ConsumerState<AddHeartRateScreen> {
       ),
       FormFieldModel(title: "", hint: "", isRow: true, isRequired: true),
       FormFieldModel(
-        title: "Notes (Optional)",
+        title: context.l10n.notesOptional,
         hint: "e.g. Measured at rest",
         maxLines: 3,
       ),
@@ -216,7 +217,7 @@ class _AddHeartRateScreenState extends ConsumerState<AddHeartRateScreen> {
     return Scaffold(
       backgroundColor: theme.bg,
       appBar: CustomAppBar(
-        title: "Add Heart Rate",
+        title: context.l10n.addHeartRate,
         onBack: () => Navigator.pop(context),
         backgroundColor: theme.bg,
         titleStyle: TextStyle(
@@ -257,7 +258,7 @@ class _AddHeartRateScreenState extends ConsumerState<AddHeartRateScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              "Enter your pulse reading in beats per minute (BPM).",
+                              context.l10n.heartRateGuidance,
                               style: TextStyle(
                                 color: theme.textSecondary,
                                 fontSize: 13,
@@ -292,7 +293,7 @@ class _AddHeartRateScreenState extends ConsumerState<AddHeartRateScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
                   child: CustomButton(
                     onPressed: isLoading ? null : addHeartRate,
-                    buttonText: isLoading ? "Please wait..." : "Save Record",
+                    buttonText: isLoading ? context.l10n.loading : context.l10n.save,
                     buttonColor: theme.accentPrimary,
                     textStyle: TextStyle(
                       color: theme.onAccentPrimary,

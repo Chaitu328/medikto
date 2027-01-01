@@ -331,128 +331,172 @@ class _PinLockScreenState extends State<PinLockScreen> with SingleTickerProvider
     return Scaffold(
       backgroundColor: colors.bg,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          child: Column(
-            children: [
-              SizedBox(height: size.height * 0.04),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isLandscape = constraints.maxWidth > constraints.maxHeight && constraints.maxHeight < 560;
 
-              // Lock Icon
-              Container(
-                width: 68,
-                height: 68,
-                decoration: BoxDecoration(
-                  color: colors.accentSubtle,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: colors.accentBorder),
+            final headerSection = Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: isLandscape ? 54 : 68,
+                  height: isLandscape ? 54 : 68,
+                  decoration: BoxDecoration(
+                    color: colors.accentSubtle,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.accentBorder),
+                  ),
+                  child: Icon(
+                    Icons.lock_rounded,
+                    color: colors.accentPrimary,
+                    size: isLandscape ? 28 : 34,
+                  ),
                 ),
-                child: Icon(
-                  Icons.lock_rounded,
-                  color: colors.accentPrimary,
-                  size: 34,
+                SizedBox(height: isLandscape ? 12 : 24),
+                Text(
+                  "Enter Medikto PIN",
+                  style: TextStyle(
+                    fontSize: isLandscape ? 20 : 24,
+                    fontWeight: FontWeight.bold,
+                    color: colors.textPrimary,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-              ),
-
-              const SizedBox(height: 24),
-
-              Text(
-                "Enter Medikto PIN",
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: colors.textPrimary,
+                const SizedBox(height: 6),
+                Text(
+                  "Enter your 4-digit PIN to access your account",
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: colors.textSecondary,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-              ),
-
-              const SizedBox(height: 8),
-
-              Text(
-                "Enter your 4-digit PIN to access your account",
-                style: TextStyle(
-                  fontSize: 14,
-                  color: colors.textSecondary,
+                SizedBox(height: isLandscape ? 18 : 28),
+                AnimatedBuilder(
+                  animation: _shakeController,
+                  builder: (context, child) {
+                    final offset = 10.0 * (1.0 - _shakeController.value) * (sin(_shakeController.value * 3.14159 * 4));
+                    return Transform.translate(
+                      offset: Offset(offset, 0),
+                      child: child,
+                    );
+                  },
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(4, (index) {
+                      final isFilled = index < _enteredPin.length;
+                      final hasError = _errorMessage != null;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        margin: const EdgeInsets.symmetric(horizontal: 12),
+                        width: 18,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isFilled
+                              ? (hasError ? AppColors.statusMissed : colors.accentPrimary)
+                              : Colors.transparent,
+                          border: Border.all(
+                            color: hasError
+                                ? AppColors.statusMissed
+                                : (isFilled ? colors.accentPrimary : colors.border),
+                            width: 2,
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
                 ),
-                textAlign: TextAlign.center,
-              ),
+                if (_errorMessage != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    _errorMessage!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.statusMissed,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+                if (_isVerifying) ...[
+                  const SizedBox(height: 12),
+                  Center(child: CircularProgressIndicator(color: colors.accentPrimary)),
+                ],
+                if (isLandscape) ...[
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _handleForgotPin,
+                    child: Text(
+                      "Forgot PIN?",
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: colors.accentMedium,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            );
 
-              SizedBox(height: size.height * 0.04),
-
-              // Animated Shake Dots
-              AnimatedBuilder(
-                animation: _shakeController,
-                builder: (context, child) {
-                  final offset = 10.0 * (1.0 - _shakeController.value) * (sin(_shakeController.value * 3.14159 * 4));
-                  return Transform.translate(
-                    offset: Offset(offset, 0),
-                    child: child,
-                  );
-                },
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(4, (index) {
-                    final isFilled = index < _enteredPin.length;
-                    final hasError = _errorMessage != null;
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      margin: const EdgeInsets.symmetric(horizontal: 12),
-                      width: 18,
-                      height: 18,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: isFilled
-                            ? (hasError ? AppColors.statusMissed : colors.accentPrimary)
-                            : Colors.transparent,
-                        border: Border.all(
-                          color: hasError
-                              ? AppColors.statusMissed
-                              : (isFilled ? colors.accentPrimary : colors.border),
-                          width: 2,
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - 32).clamp(0, double.infinity),
+                ),
+                child: isLandscape
+                    ? Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 760),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(child: headerSection),
+                              const SizedBox(width: 24),
+                              Expanded(child: _buildKeypad(colors)),
+                            ],
+                          ),
+                        ),
+                      )
+                    : Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 460),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Padding(
+                                padding: EdgeInsets.only(top: (size.height * 0.04).clamp(8, 32)),
+                                child: headerSection,
+                              ),
+                              const SizedBox(height: 24),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _buildKeypad(colors),
+                                  const SizedBox(height: 12),
+                                  TextButton(
+                                    onPressed: _handleForgotPin,
+                                    child: Text(
+                                      "Forgot PIN?",
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: colors.accentMedium,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    );
-                  }),
-                ),
               ),
-
-              if (_errorMessage != null) ...[
-                const SizedBox(height: 16),
-                Text(
-                  _errorMessage!,
-                  style: const TextStyle(
-                    color: AppColors.statusMissed,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-
-              if (_isVerifying) ...[
-                const SizedBox(height: 16),
-                Center(child: CircularProgressIndicator(color: colors.accentPrimary)),
-              ],
-
-              const Spacer(),
-
-              // Numeric Keypad
-              _buildKeypad(colors),
-
-              const SizedBox(height: 16),
-
-              TextButton(
-                onPressed: _handleForgotPin,
-                child: Text(
-                  "Forgot PIN?",
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: colors.accentMedium,
-                  ),
-                ),
-              ),
-
-              SizedBox(height: size.height * 0.01),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

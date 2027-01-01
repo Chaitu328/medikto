@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
+import 'package:medikto/core/widgets/language_toggle_pill.dart';
 import 'package:medikto/core/network/base_response.dart';
 import 'package:medikto/core/network/dio_client.dart';
 import 'package:medikto/core/network/toast_utils.dart';
@@ -63,7 +65,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             side: BorderSide(color: colors.border),
           ),
           title: Text(
-            "Select Theme",
+            context.l10n.selectTheme,
             style: TextStyle(
               color: colors.textPrimary,
               fontWeight: FontWeight.bold,
@@ -78,14 +80,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 groupValue: currentTheme,
                 activeColor: colors.accent,
                 title: Text(
-                  "Dark Theme (Default)",
+                  context.l10n.darkThemeDefault,
                   style: TextStyle(
                     color: colors.textPrimary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
                 subtitle: Text(
-                  "Sleek dark interface",
+                  context.l10n.sleekDarkInterface,
                   style: TextStyle(color: colors.textMuted, fontSize: 12),
                 ),
                 secondary: const Icon(Icons.dark_mode_outlined, color: Colors.blueAccent),
@@ -102,14 +104,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 groupValue: currentTheme,
                 activeColor: colors.accent,
                 title: Text(
-                  "Light Theme",
+                  context.l10n.lightTheme,
                   style: TextStyle(
                     color: colors.textPrimary,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
                 subtitle: Text(
-                  "Crisp, high-contrast light interface",
+                  context.l10n.crispLightInterface,
                   style: TextStyle(color: colors.textMuted, fontSize: 12),
                 ),
                 secondary: const Icon(Icons.light_mode_outlined, color: Colors.amber),
@@ -126,7 +128,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             TextButton(
               onPressed: () => Navigator.pop(ctx),
               child: Text(
-                "Cancel",
+                context.l10n.cancel,
                 style: TextStyle(color: colors.textSecondary),
               ),
             ),
@@ -148,16 +150,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             borderRadius: BorderRadius.circular(16),
             side: BorderSide(color: colors.border),
           ),
-          title: Text("Logout", style: TextStyle(color: colors.textPrimary)),
+          title: Text(context.l10n.logout, style: TextStyle(color: colors.textPrimary)),
           content: Text(
-            "Are you sure you want to logout?",
+            context.l10n.logoutConfirm,
             style: TextStyle(color: colors.textSecondary),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: Text(
-                "Cancel",
+                context.l10n.cancel,
                 style: TextStyle(color: colors.textMuted),
               ),
             ),
@@ -186,7 +188,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   (route) => false,
                 );
               },
-              child: const Text("Logout"),
+              child: Text(context.l10n.logout),
             ),
           ],
         );
@@ -209,16 +211,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 borderRadius: BorderRadius.circular(16),
                 side: BorderSide(color: colors.border),
               ),
-              title: const Text(
-                "Delete Account",
-                style: TextStyle(color: AppColors.statusCritical, fontWeight: FontWeight.bold),
+              title: Text(
+                context.l10n.deleteAccount,
+                style: const TextStyle(color: AppColors.statusCritical, fontWeight: FontWeight.bold),
               ),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "This action is permanent and cannot be undone.\n\nAll your medical data, profile, and active subscriptions will be permanently removed.",
+                    context.l10n.deleteAccountWarning,
                     style: TextStyle(color: colors.textSecondary, fontSize: 14),
                   ),
                   if (isDeleting)
@@ -235,7 +237,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   TextButton(
                     onPressed: () => Navigator.pop(dialogCtx),
                     child: Text(
-                      "Cancel",
+                      context.l10n.cancel,
                       style: TextStyle(color: colors.textMuted),
                     ),
                   ),
@@ -290,7 +292,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         }
                       }
                     },
-                    child: const Text("Delete Permanently"),
+                    child: Text(context.l10n.deletePermanently),
                   ),
                 ],
               ],
@@ -315,7 +317,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: CustomAppBar(
-        title: "Profile",
+        title: context.l10n.navProfile,
         showBackButton: false,
         actions: [
           IconButton(
@@ -429,9 +431,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                               color: AppColors.caretakerPurple.withOpacity(0.15),
                                               borderRadius: BorderRadius.circular(6),
                                             ),
-                                            child: const Text(
-                                              "GUARDIAN ACCOUNT",
-                                              style: TextStyle(
+                                            child: Text(
+                                              context.l10n.guardianAccountBadge,
+                                              style: const TextStyle(
                                                 color: AppColors.caretakerPurple,
                                                 fontSize: 10,
                                                 fontWeight: FontWeight.bold,
@@ -575,18 +577,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           color: AppColors.statusNormal.withOpacity(0.12),
                                           borderRadius: BorderRadius.circular(30),
                                         ),
-                                        child: const Row(
+                                        child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Icon(
+                                            const Icon(
                                               Icons.verified,
                                               size: 14,
                                               color: AppColors.statusNormal,
                                             ),
-                                            SizedBox(width: 4),
+                                            const SizedBox(width: 4),
                                             Text(
-                                              "Verified",
-                                              style: TextStyle(
+                                              context.l10n.verifiedBadge,
+                                              style: const TextStyle(
                                                 color: AppColors.statusNormal,
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w600,
@@ -694,7 +696,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
                 /// 🔹 Membership & Subscription Section
                 _buildSection(
-                  title: "Membership",
+                  title: context.l10n.membershipSection,
                   colors: colors,
                   children: [
                     _ListItem(
@@ -707,10 +709,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         );
                       },
                       icon: Icons.workspace_premium_outlined,
-                      title: "Subscription & Plans",
+                      title: context.l10n.subscriptionAndPlans,
                       subtitle: profile?.isPremium == true
                           ? (profile?.isTrial == true ? "Premium Trial Active" : "Premium Active")
-                          : "Upgrade to Premium (₹199 / month)",
+                          : "${context.l10n.upgradeToPremium} (₹199 / month)",
                       trailing: Icons.arrow_forward_ios,
                     ),
                   ],
@@ -719,7 +721,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
                 /// 🔹 Settings Section (Consolidated: Appearance, Notifications, Change PIN, Reset PIN)
                 _buildSection(
-                  title: "Settings",
+                  title: context.l10n.settingsSection,
                   colors: colors,
                   children: [
                     /// Theme Selector Item
@@ -731,7 +733,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         color: colors.textSecondary,
                       ),
                       title: Text(
-                        "Appearance",
+                        context.l10n.appearance,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
@@ -739,7 +741,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                       ),
                       subtitle: Text(
-                        themeMode == ThemeMode.light ? "Light Theme" : "Dark Theme (Default)",
+                        themeMode == ThemeMode.light
+                            ? context.l10n.lightTheme
+                            : context.l10n.darkThemeDefault,
                         style: TextStyle(
                           fontSize: 12,
                           color: colors.textMuted,
@@ -754,6 +758,37 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                     Divider(color: colors.borderSubtle, height: 1),
 
+                    /// Language Selector (English / తెలుగు / हिन्दी / اردو)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        Icons.translate_rounded,
+                        size: 22,
+                        color: colors.textSecondary,
+                      ),
+                      title: Text(
+                        context.l10n.language,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        context.l10n.selectLanguage,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colors.textMuted,
+                        ),
+                      ),
+                      trailing: const LanguageTogglePill(
+                        compact: false,
+                        showLeadingIcon: false,
+                      ),
+                    ),
+                    Divider(color: colors.borderSubtle, height: 1),
+
                     /// Notifications Toggle
                     ListTile(
                       dense: true,
@@ -763,7 +798,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         color: colors.textSecondary,
                       ),
                       title: Text(
-                        "Notifications",
+                        context.l10n.notifications,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
@@ -796,7 +831,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: Text(
-                                          "Disable Notifications?",
+                                          context.l10n.disableNotificationsTitle,
                                           style: TextStyle(
                                             color: colors.textPrimary,
                                             fontSize: 17,
@@ -807,7 +842,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                     ],
                                   ),
                                   content: Text(
-                                    "Switching off will stop critical notifications for the medicines.",
+                                    context.l10n.disableNotificationsDesc,
                                     style: TextStyle(
                                       color: colors.textSecondary,
                                       fontSize: 14,
@@ -818,7 +853,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                     TextButton(
                                       onPressed: () => Navigator.pop(ctx, false),
                                       child: Text(
-                                        "Keep Enabled",
+                                        context.l10n.keepEnabled,
                                         style: TextStyle(
                                           color: colors.accent,
                                           fontWeight: FontWeight.bold,
@@ -827,9 +862,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                     ),
                                     TextButton(
                                       onPressed: () => Navigator.pop(ctx, true),
-                                      child: const Text(
-                                        "Turn Off",
-                                        style: TextStyle(color: AppColors.statusCritical),
+                                      child: Text(
+                                        context.l10n.turnOff,
+                                        style: const TextStyle(color: AppColors.statusCritical),
                                       ),
                                     ),
                                   ],
@@ -866,8 +901,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         );
                       },
                       icon: Icons.lock_outline_rounded,
-                      title: "Change App PIN",
-                      subtitle: "Update your 4-digit security PIN",
+                      title: context.l10n.changePin,
+                      subtitle: context.l10n.securityPin,
                       trailing: Icons.arrow_forward_ios,
                     ),
                     Divider(color: colors.borderSubtle, height: 1),
@@ -883,8 +918,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         );
                       },
                       icon: Icons.refresh_rounded,
-                      title: "Reset App PIN",
-                      subtitle: "Reset your PIN via SMS verification",
+                      title: context.l10n.resetAppPin,
+                      subtitle: context.l10n.resetAppPinDesc,
                       trailing: Icons.arrow_forward_ios,
                     ),
                   ],
@@ -894,7 +929,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
                 /// 🔹 Access Section (Consolidated: Hospital Access & Caretaker Access)
                 _buildSection(
-                  title: "Access",
+                  title: context.l10n.accessSection,
                   colors: colors,
                   children: [
                     _ListItem(
@@ -907,7 +942,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         );
                       },
                       icon: Icons.local_hospital_outlined,
-                      title: "Manage Hospital Access",
+                      title: context.l10n.connectedHospitals,
                       trailing: Icons.arrow_forward_ios,
                     ),
                     Divider(color: colors.borderSubtle, height: 1),
@@ -921,7 +956,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         );
                       },
                       icon: Icons.people_outline_rounded,
-                      title: "Manage Caretakers",
+                      title: context.l10n.manageCaretakers,
                       trailing: Icons.arrow_forward_ios,
                     ),
                   ],
@@ -931,12 +966,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
                 /// 🔹 Help
                 _buildSection(
-                  title: "Help & Support",
+                  title: context.l10n.helpAndFaq,
                   colors: colors,
                   children: [
                     _ListItem(
                       icon: Icons.info_outline,
-                      title: "FAQs",
+                      title: context.l10n.helpAndFaq,
                       trailing: Icons.arrow_forward_ios,
                       onTap: () {
                         Navigator.push(
@@ -949,8 +984,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                     _ListItem(
                       icon: Icons.phone_outlined,
-                      title: "Contact Support",
-                      subtitle: "User Query",
+                      title: context.l10n.contactSupport,
+                      subtitle: context.l10n.userQuery,
                       trailing: Icons.arrow_forward_ios,
                       onTap: () {
                         Navigator.push(
@@ -963,8 +998,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                     _ListItem(
                       icon: Icons.security,
-                      title: "Policies & Terms",
-                      subtitle: "Service Terms & Conditions",
+                      title: context.l10n.termsAndConditions,
+                      subtitle: context.l10n.privacyPolicy,
                       trailing: Icons.arrow_forward_ios,
                       onTap: () {
                         Navigator.push(
@@ -977,7 +1012,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                     _ListItem(
                       icon: Icons.report_outlined,
-                      title: "Report an Issue",
+                      title: context.l10n.reportIssue,
                       trailing: Icons.arrow_forward_ios,
                       onTap: () {
                         Navigator.push(
@@ -999,7 +1034,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   children: [
                     _ListItem(
                       icon: Icons.logout,
-                      title: "Logout",
+                      title: context.l10n.logout,
                       color: colors.textSecondary,
                       onTap: _showLogoutDialog,
                     ),
@@ -1014,7 +1049,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   children: [
                     _ListItem(
                       icon: Icons.delete_outline,
-                      title: "Delete Account",
+                      title: context.l10n.deleteAccount,
                       color: AppColors.statusCritical,
                       onTap: _showDeleteDialog,
                     ),
@@ -1211,7 +1246,7 @@ class _PremiumCard extends StatelessWidget {
             const SizedBox(width: 14),
             Expanded(
               child: Text(
-                "Upgrade to Premium",
+                context.l10n.upgradeToPremium,
                 style: TextStyle(
                   color: colors.textPrimary,
                   fontSize: 15,
@@ -1227,7 +1262,7 @@ class _PremiumCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Text(
-                "UPGRADE",
+                context.l10n.upgradeAction,
                 style: TextStyle(
                   color: colors.onAccent,
                   fontWeight: FontWeight.bold,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
 import 'package:medikto/core/network/base_response.dart';
 import 'package:medikto/core/network/toast_utils.dart';
 import 'package:medikto/core/utils/widgets/custom_appbar.dart';
@@ -198,7 +199,7 @@ class _AddSugarLevelsScreenState extends ConsumerState<AddSugarLevelsScreen> {
 
     final List<FormFieldModel> slFields = [
       FormFieldModel(
-        title: "Blood Sugar Level",
+        title: context.l10n.bloodSugar,
         hint: "110",
         suffix: Text(
           "mg/dL",
@@ -212,7 +213,7 @@ class _AddSugarLevelsScreenState extends ConsumerState<AddSugarLevelsScreen> {
       ),
       FormFieldModel(title: "", hint: "", isRow: true, isRequired: true),
       FormFieldModel(
-        title: "Notes (Optional)",
+        title: context.l10n.notesOptional,
         hint: "e.g. Fasting, or 2 hours post-meal",
         maxLines: 3,
         isRequired: false,
@@ -222,7 +223,7 @@ class _AddSugarLevelsScreenState extends ConsumerState<AddSugarLevelsScreen> {
     return Scaffold(
       backgroundColor: theme.bg,
       appBar: CustomAppBar(
-        title: "Add Blood Sugar",
+        title: context.l10n.addBloodSugar,
         onBack: () => Navigator.pop(context),
         backgroundColor: theme.bg,
         titleStyle: TextStyle(
@@ -263,7 +264,7 @@ class _AddSugarLevelsScreenState extends ConsumerState<AddSugarLevelsScreen> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              "Enter your glucose reading in milligrams per deciliter (mg/dL).",
+                              context.l10n.sugarGuidance,
                               style: TextStyle(
                                 color: theme.textSecondary,
                                 fontSize: 13,
@@ -298,7 +299,7 @@ class _AddSugarLevelsScreenState extends ConsumerState<AddSugarLevelsScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
                   child: CustomButton(
                     onPressed: isLoading ? null : addSugar,
-                    buttonText: isLoading ? "Please wait..." : "Save Record",
+                    buttonText: isLoading ? context.l10n.loading : context.l10n.save,
                     buttonColor: theme.accentPrimary,
                     textStyle: TextStyle(
                       color: theme.onAccentPrimary,

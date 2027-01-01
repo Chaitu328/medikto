@@ -177,11 +177,11 @@ class _VitalsTrackDetailsScreenState extends State<VitalsTrackDetailsScreen> {
                   ),
                 );
               }, childCount: reportsList.length),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: size.width >= 600 ? 4 : 2,
                 mainAxisSpacing: 12,
                 crossAxisSpacing: 12,
-                childAspectRatio: 1.8,
+                childAspectRatio: size.width >= 600 ? 1.6 : 1.5,
               ),
             ),
           ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
 import 'package:medikto/core/network/base_response.dart';
 import 'package:medikto/core/network/toast_utils.dart';
 import 'package:medikto/core/utils/widgets/custom_appbar.dart';
@@ -195,7 +196,7 @@ class _AddBodyTemparatureScreenState
 
     final List<FormFieldModel> btFields = [
       FormFieldModel(
-        title: "Body Temperature",
+        title: context.l10n.bodyTemperature,
         hint: "98.6",
         suffix: Text(
           "°F",
@@ -209,7 +210,7 @@ class _AddBodyTemparatureScreenState
       ),
       FormFieldModel(title: "", hint: "", isRow: true, isRequired: true),
       FormFieldModel(
-        title: "Notes (Optional)",
+        title: context.l10n.notesOptional,
         hint: "e.g. Oral thermometer reading",
         maxLines: 3,
         isRequired: false,
@@ -219,7 +220,7 @@ class _AddBodyTemparatureScreenState
     return Scaffold(
       backgroundColor: theme.bg,
       appBar: CustomAppBar(
-        title: "Add Body Temperature",
+        title: context.l10n.addBodyTemperature,
         onBack: () => Navigator.pop(context),
         backgroundColor: theme.bg,
         titleStyle: TextStyle(
@@ -260,7 +261,7 @@ class _AddBodyTemparatureScreenState
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              "Enter your temperature in degrees Fahrenheit (°F).",
+                              context.l10n.temperatureGuidance,
                               style: TextStyle(
                                 color: theme.textSecondary,
                                 fontSize: 13,
@@ -295,7 +296,7 @@ class _AddBodyTemparatureScreenState
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
                   child: CustomButton(
                     onPressed: isLoading ? null : addTemperature,
-                    buttonText: isLoading ? "Please wait..." : "Save Record",
+                    buttonText: isLoading ? context.l10n.loading : context.l10n.save,
                     buttonColor: theme.accentPrimary,
                     textStyle: TextStyle(
                       color: theme.onAccentPrimary,

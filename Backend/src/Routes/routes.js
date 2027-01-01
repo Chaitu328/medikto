@@ -26,7 +26,8 @@
     getCaretakers,
     deleteCaretaker,
     getCaretakerPatients,
-    deleteProfile
+    deleteProfile,
+    getPatientChurnEvents
   } = require("../controllers/userController");
 
   const {
@@ -304,6 +305,7 @@
   router.put("/hospitals/:id", auth, auth.requireSuperAdmin, updateHospital);
   router.patch("/hospitals/:id/status", auth, auth.requireSuperAdmin, updateHospitalStatus);
   router.delete("/hospitals/:id", auth, auth.requireSuperAdmin, deleteHospital);
+  router.get("/superadmin/patient-churn", auth, auth.requireSuperAdmin, getPatientChurnEvents);
 
   // ================= CARETAKERS / OBSERVERS =================
   router.post("/profile/caretakers/invite", auth, createGuardian);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
 import 'package:medikto/core/network/base_response.dart';
 import 'package:medikto/core/network/toast_utils.dart';
 import 'package:medikto/core/utils/widgets/custom_appbar.dart';
@@ -205,7 +206,7 @@ class _AddBloodPressureScreenState
 
     final List<FormFieldModel> bpFields = [
       FormFieldModel(
-        title: "Systolic (max 120)",
+        title: context.l10n.systolic,
         hint: "120",
         suffix: Text(
           "mmHg",
@@ -214,7 +215,7 @@ class _AddBloodPressureScreenState
         isRequired: true,
       ),
       FormFieldModel(
-        title: "Diastolic (max 80)",
+        title: context.l10n.diastolic,
         hint: "80",
         suffix: Text(
           "mmHg",
@@ -224,7 +225,7 @@ class _AddBloodPressureScreenState
       ),
       FormFieldModel(title: "", hint: "", isRow: true, isRequired: true),
       FormFieldModel(
-        title: "Notes (Optional)",
+        title: context.l10n.notesOptional,
         hint: "e.g. Taken after resting 10 mins",
         maxLines: 3,
         isRequired: false,
@@ -234,7 +235,7 @@ class _AddBloodPressureScreenState
     return Scaffold(
       backgroundColor: theme.bg,
       appBar: CustomAppBar(
-        title: "Add Blood Pressure",
+        title: context.l10n.addBloodPressure,
         onBack: () => Navigator.pop(context),
         backgroundColor: theme.bg,
         titleStyle: TextStyle(
@@ -275,7 +276,7 @@ class _AddBloodPressureScreenState
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              "Enter your systolic and diastolic blood pressure readings below.",
+                              context.l10n.bpGuidance,
                               style: TextStyle(
                                 color: theme.textSecondary,
                                 fontSize: 13,
@@ -311,7 +312,7 @@ class _AddBloodPressureScreenState
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
                   child: CustomButton(
                     onPressed: isLoading ? null : addBloodPressure,
-                    buttonText: isLoading ? "Please wait..." : "Save Record",
+                    buttonText: isLoading ? context.l10n.loading : context.l10n.save,
                     buttonColor: theme.accentPrimary,
                     textStyle: TextStyle(
                       color: theme.onAccentPrimary,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
 import 'package:medikto/core/utils/widgets/custom_appbar.dart';
 import 'package:medikto/features/home/add_reports/health_data/add_blood_pressure.dart';
 import 'package:medikto/features/home/add_reports/health_data/add_body_temparature.dart';
@@ -22,17 +23,16 @@ class AddReportsScreen extends ConsumerStatefulWidget {
 class _AddReportsScreenState extends ConsumerState<AddReportsScreen> {
   final ScrollController _controller = ScrollController();
 
-  /// Static data for quick actions
-  final List<Map<String, String>> healthData = const [
-    {"name": "Blood Pressure", "image": "assets/images/blood-drop.png"},
-    {"name": "Heart Rate", "image": "assets/images/blood-pressure.png"},
-    {"name": "Body Temperature", "image": "assets/images/thermometer.png"},
-    {"name": "Sugar Levels", "image": "assets/images/diabets-test.png"},
+  List<Map<String, String>> _healthData(BuildContext context) => [
+    {"name": context.l10n.bloodPressure, "image": "assets/images/blood-drop.png"},
+    {"name": context.l10n.heartRate, "image": "assets/images/blood-pressure.png"},
+    {"name": context.l10n.bodyTemperature, "image": "assets/images/thermometer.png"},
+    {"name": context.l10n.bloodSugar, "image": "assets/images/diabets-test.png"},
   ];
 
-  final List<Map<String, String>> healthRecords = const [
-    {"name": "Medical Reports", "image": "assets/images/profile.png"},
-    {"name": "Prescriptions", "image": "assets/images/diabets-test.png"},
+  List<Map<String, String>> _healthRecords(BuildContext context) => [
+    {"name": context.l10n.labReports, "image": "assets/images/profile.png"},
+    {"name": context.l10n.prescriptions, "image": "assets/images/diabets-test.png"},
   ];
 
   Widget _getHealthDataScreen(int index) {
@@ -122,7 +122,7 @@ class _AddReportsScreenState extends ConsumerState<AddReportsScreen> {
     return Scaffold(
       backgroundColor: theme.bg,
       appBar: CustomAppBar(
-        title: "Health Hub",
+        title: context.l10n.navVitals,
         backgroundColor: theme.bg,
         titleStyle: TextStyle(
           color: theme.textPrimary,
@@ -163,7 +163,7 @@ class _AddReportsScreenState extends ConsumerState<AddReportsScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      "Health Data",
+                      context.l10n.navVitals,
                       style: TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.bold,
@@ -181,7 +181,7 @@ class _AddReportsScreenState extends ConsumerState<AddReportsScreen> {
                         );
                       },
                       child: Text(
-                        "View History",
+                        context.l10n.viewAll,
                         style: TextStyle(
                           color: theme.accent,
                           fontSize: 13,
@@ -193,13 +193,13 @@ class _AddReportsScreenState extends ConsumerState<AddReportsScreen> {
                 ),
                 SizedBox(height: size.height * 0.015),
 
-                _buildGrid(healthData, true, latestValues),
+                _buildGrid(_healthData(context), true, latestValues),
 
                 SizedBox(height: size.height * 0.03),
 
                 // Health Records Section
                 Text(
-                  "Health Records",
+                  context.l10n.healthRecords,
                   style: TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.bold,
@@ -208,7 +208,7 @@ class _AddReportsScreenState extends ConsumerState<AddReportsScreen> {
                 ),
                 SizedBox(height: size.height * 0.015),
 
-                _buildGrid(healthRecords, false),
+                _buildGrid(_healthRecords(context), false),
 
                 SizedBox(height: size.height * 0.03),
 
@@ -249,7 +249,7 @@ class _AddReportsScreenState extends ConsumerState<AddReportsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              "Medical Documents & Vitals Hub",
+                              context.l10n.medicalDocumentsHub,
                               style: TextStyle(
                                 color: theme.textPrimary,
                                 fontSize: 16,
@@ -258,7 +258,7 @@ class _AddReportsScreenState extends ConsumerState<AddReportsScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              "View your complete vitals history, medical reports & prescriptions.",
+                              context.l10n.medicalDocumentsHubDesc,
                               style: TextStyle(
                                 color: theme.textSecondary,
                                 fontSize: 12,
@@ -280,7 +280,7 @@ class _AddReportsScreenState extends ConsumerState<AddReportsScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    "Open Documents Hub",
+                                    context.l10n.openDocumentsHub,
                                     style: TextStyle(
                                       color: theme.accent,
                                       fontSize: 13,
@@ -317,15 +317,16 @@ class _AddReportsScreenState extends ConsumerState<AddReportsScreen> {
     bool isHealthData, [
     Map<int, String>? values,
   ]) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
     return GridView.builder(
       itemCount: data.length,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        mainAxisExtent: 90,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: screenWidth >= 600 ? 4 : 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        mainAxisExtent: 106,
       ),
       itemBuilder: (context, index) {
         final String? val =

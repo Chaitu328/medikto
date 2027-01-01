@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:medikto/bottom_bar.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
 import 'package:medikto/core/utils/widgets/custom_button.dart';
 import 'package:medikto/core/utils/widgets/custom_textfields.dart';
 import 'package:medikto/features/home/add_reports/data/providers/reports_provider.dart';
@@ -214,17 +215,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
-  String _getGreeting() {
+  String _getGreeting(BuildContext context) {
     final hour = DateTime.now().hour;
+    final l10n = context.l10n;
 
     if (hour >= 5 && hour < 12) {
-      return "Good Morning";
+      return l10n.goodMorning;
     } else if (hour >= 12 && hour < 17) {
-      return "Good Afternoon";
-    } else if (hour >= 17 && hour < 21) {
-      return "Good Evening";
+      return l10n.goodAfternoon;
     } else {
-      return "Good Night";
+      return l10n.goodEvening;
     }
   }
 
@@ -293,7 +293,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
                   Text(
-                    "DASHBOARD",
+                    context.l10n.dashboardLabel,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
@@ -303,7 +303,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    "${_getGreeting()}, \n${profile?.firstName ?? "User"}",
+                    "${_getGreeting(context)}, \n${profile?.firstName ?? "User"}",
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
@@ -331,34 +331,43 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Today's Schedule",
-                            style: TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                              color: colors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              Icon(Icons.calendar_today_outlined, size: 14, color: colors.textSecondary),
-                              const SizedBox(width: 6),
-                              Text(
-                                todayDate,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: colors.textSecondary,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              context.l10n.todaysSchedule,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                color: colors.textPrimary,
                               ),
-                            ],
-                          ),
-                        ],
+                            ),
+                            const SizedBox(height: 4),
+                            Row(
+                              children: [
+                                Icon(Icons.calendar_today_outlined, size: 14, color: colors.textSecondary),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    todayDate,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: colors.textSecondary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       TextButton(
                         onPressed: () {
                           Navigator.push(
@@ -370,7 +379,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           );
                         },
                         child: Text(
-                          "VIEW ALL",
+                          context.l10n.viewAll.toUpperCase(),
                           style: TextStyle(
                             color: colors.accentMedium,
                             fontWeight: FontWeight.bold,
@@ -422,7 +431,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                "No medicines scheduled",
+                                context.l10n.noUpcomingDoses,
                                 style: TextStyle(color: colors.textSecondary),
                               ),
                             ],
@@ -448,7 +457,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   const SizedBox(height: 10),
 
                   Text(
-                    "Quick Health Look",
+                    context.l10n.quickHealthLook,
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -460,19 +469,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             ),
 
-            /// 5. VITALS GRID
+            /// 5. VITALS GRID (Responsive: 2 cols portrait, 4 cols landscape/tablet)
             SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 15,
-                  crossAxisSpacing: 15,
-                  mainAxisExtent: 110,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: size.width >= 600 ? 4 : 2,
+                  mainAxisSpacing: 14,
+                  crossAxisSpacing: 14,
+                  mainAxisExtent: 126,
                 ),
                 delegate: SliverChildListDelegate([
                   _buildSmallVitalCard(
-                    "Pulse",
+                    context.l10n.pulse,
                     getLatestVital("heartRate")?.heartRate?.toString() ?? "--",
                     "BPM",
                     Icons.favorite,
@@ -481,7 +490,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
 
                   _buildSmallVitalCard(
-                    "Temperature",
+                    context.l10n.bodyTemperature,
                     getLatestVital("temperature")?.temperature?.toString() ??
                         "--",
                     "°F",
@@ -491,7 +500,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
 
                   _buildSmallVitalCard(
-                    "BP",
+                    context.l10n.bloodPressure,
                     getLatestVital("bloodPressure") != null
                         ? "${getLatestVital("bloodPressure")?.systolic}/${getLatestVital("bloodPressure")?.diastolic}"
                         : "--/--",
@@ -502,7 +511,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
 
                   _buildSmallVitalCard(
-                    "Sugar",
+                    context.l10n.bloodSugar,
                     getLatestVital("sugar")?.sugarLevel?.toString() ?? "--",
                     "mg/dl",
                     Icons.local_drink,
@@ -567,7 +576,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   children: [
                                     Flexible(
                                       child: Text(
-                                        "Share Full Health Report",
+                                        context.l10n.shareFullHealthPdf,
                                         style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w700,
@@ -585,7 +594,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  "Reports, vitals, medications & verification in one filtered PDF",
+                                  context.l10n.shareFullHealthPdfSubtitle,
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: colors.textSecondary,
@@ -642,16 +651,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget _buildPeriodTab(String period, AppThemeColors colors) {
     bool isSelected = selectedPeriod == period;
     IconData icon;
+    String displayLabel;
     switch (period) {
       case "Morning":
         icon = Icons.wb_sunny_outlined;
+        displayLabel = context.l10n.periodMorning;
         break;
       case "Afternoon":
         icon = Icons.wb_sunny_outlined;
+        displayLabel = context.l10n.periodAfternoon;
         break;
       case "Evening":
       default:
         icon = Icons.nightlight_round;
+        displayLabel = context.l10n.periodEvening;
         break;
     }
 
@@ -663,7 +676,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onTap: () => setState(() => selectedPeriod = period),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
           decoration: BoxDecoration(
             color: isSelected ? colors.scheduleActiveBg : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
@@ -671,14 +684,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 16, color: iconColor),
-              const SizedBox(width: 6),
-              Text(
-                period,
-                style: TextStyle(
-                  color: textColor,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  fontSize: 13,
+              Icon(icon, size: 15, color: iconColor),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  displayLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: textColor,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    fontSize: 12.5,
+                  ),
                 ),
               ),
             ],
@@ -742,7 +759,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "Medications\nrecord",
+                  context.l10n.medicationsRecord,
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -752,7 +769,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  "${adherence?.period ?? "Last 7 Days"} performance",
+                  context.l10n.last7DaysPerformance,
                   style: TextStyle(fontSize: 12, color: colors.textSecondary),
                 ),
                 const SizedBox(height: 14),
@@ -769,13 +786,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      "ADHERENCE",
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.8,
-                        color: colors.accentMedium,
+                    Flexible(
+                      child: Text(
+                        context.l10n.adherenceRate.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.8,
+                          color: colors.accentMedium,
+                        ),
                       ),
                     ),
                   ],
@@ -886,7 +907,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    "NEXT DOSE",
+                    context.l10n.nextDose.toUpperCase(),
                     style: TextStyle(
                       color: colors.nextDoseTag,
                       fontSize: 11,
@@ -897,7 +918,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   const SizedBox(height: 2),
                   Text(
                     (nextDose == null)
-                        ? "No upcoming medicines"
+                        ? context.l10n.noUpcomingDoses
                         : "${nextDose.name ?? ''} (${nextDose.dosage ?? ''})",
                     style: TextStyle(
                       color: colors.textPrimary,
@@ -1025,7 +1046,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            status,
+                            switch (status.toUpperCase()) {
+                              "TAKEN" => context.l10n.statusTaken.toUpperCase(),
+                              "MISSED" => context.l10n.statusMissed.toUpperCase(),
+                              "CANCELLED" => context.l10n.statusCancelled.toUpperCase(),
+                              "PENDING" => context.l10n.statusPending.toUpperCase(),
+                              _ => status,
+                            },
                             style: TextStyle(
                               color: color,
                               fontSize: 10,
@@ -1079,8 +1106,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const SizedBox(height: 8),
           Text(
             title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 13.5,
               color: colors.textSecondary,
               fontWeight: FontWeight.w600,
             ),
@@ -1127,7 +1156,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                "No patients linked to your account yet.",
+                context.l10n.noPatientsLinked,
                 style: TextStyle(color: colors.textSecondary, fontSize: 14),
               ),
             ),
@@ -1155,7 +1184,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "MONITORED PATIENT",
+            context.l10n.monitoredPatient,
             style: TextStyle(
               color: colors.accent,
               fontSize: 10,
@@ -1267,7 +1296,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  "Hello ${profile?.firstName ?? "User"}!",
+                  context.l10n.helloUser(profile?.firstName ?? "User"),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1277,7 +1306,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
                 Text(
-                  profile?.role == "guardian" ? "Guardian Portal" : "Ready for your checkup?",
+                  profile?.role == "guardian"
+                      ? context.l10n.guardianPortal
+                      : context.l10n.readyForCheckup,
                   style: TextStyle(fontSize: 11, color: colors.textSecondary),
                 ),
               ],
@@ -1880,7 +1911,7 @@ class _AnimatedPremiumCardState extends State<_AnimatedPremiumCard>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            "Go Premium",
+                            context.l10n.goPremium,
                             style: TextStyle(
                               color: colors.textPrimary,
                               fontSize: 16,
@@ -1889,7 +1920,7 @@ class _AnimatedPremiumCardState extends State<_AnimatedPremiumCard>
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            "Unlock insights, smart alerts & reports",
+                            context.l10n.unlockInsights,
                             style: TextStyle(
                               color: colors.textSecondary,
                               fontSize: 12,
@@ -1911,18 +1942,18 @@ class _AnimatedPremiumCardState extends State<_AnimatedPremiumCard>
                         ),
                         borderRadius: BorderRadius.circular(20),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
                           Text(
-                            "UPGRADE",
-                            style: TextStyle(
+                            context.l10n.upgradeAction,
+                            style: const TextStyle(
                               color: Colors.black,
                               fontWeight: FontWeight.bold,
                               fontSize: 11,
                             ),
                           ),
-                          SizedBox(width: 4),
-                          Icon(
+                          const SizedBox(width: 4),
+                          const Icon(
                             Icons.arrow_forward_ios,
                             size: 10,
                             color: Colors.black,

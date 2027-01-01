@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
 
 class HealthDataCard extends StatefulWidget {
   final String? title;
@@ -50,7 +51,8 @@ class _HealthDataCardState extends State<HealthDataCard> {
                 children: [
                   Text(
                     widget.title ?? "",
-                    overflow: TextOverflow.clip,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -82,7 +84,7 @@ class _HealthDataCardState extends State<HealthDataCard> {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                "Add",
+                                context.l10n.addShort,
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.bold,

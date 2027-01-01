@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
 import 'package:medikto/core/network/base_response.dart';
 import 'package:medikto/core/network/toast_utils.dart';
 import 'package:medikto/core/utils/widgets/custom_button.dart';
@@ -48,7 +49,7 @@ class _ConnectedHospitalsScreenState extends ConsumerState<ConnectedHospitalsScr
       builder: (context) => AlertDialog(
         backgroundColor: themeColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text("Revoke Access?", style: TextStyle(color: themeColors.textPrimary)),
+        title: Text(context.l10n.revokeAccessTitle, style: TextStyle(color: themeColors.textPrimary)),
         content: Text(
           "Are you sure you want to disconnect from $hospitalName? They will immediately lose access to monitor your health reports, vitals, and prescriptions.",
           style: TextStyle(color: themeColors.textSecondary),
@@ -56,7 +57,7 @@ class _ConnectedHospitalsScreenState extends ConsumerState<ConnectedHospitalsScr
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text("Cancel", style: TextStyle(color: themeColors.textMuted)),
+            child: Text(context.l10n.cancel, style: TextStyle(color: themeColors.textMuted)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -64,7 +65,7 @@ class _ConnectedHospitalsScreenState extends ConsumerState<ConnectedHospitalsScr
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text("Disconnect", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            child: Text(context.l10n.disconnectAction, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -125,7 +126,7 @@ class _ConnectedHospitalsScreenState extends ConsumerState<ConnectedHospitalsScr
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
-          "Hospital Connections",
+          context.l10n.connectedHospitals,
           style: TextStyle(color: themeColors.textPrimary, fontSize: 20, fontWeight: FontWeight.bold),
         ),
       ),
@@ -163,14 +164,14 @@ class _ConnectedHospitalsScreenState extends ConsumerState<ConnectedHospitalsScr
                                       ),
                                       const SizedBox(height: 24),
                                       Text(
-                                        "No Connected Hospitals",
+                                        context.l10n.noConnectedHospitals,
                                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: themeColors.textPrimary),
                                       ),
                                       const SizedBox(height: 8),
                                       Padding(
                                         padding: const EdgeInsets.symmetric(horizontal: 40),
                                         child: Text(
-                                          "You aren't connected to any hospitals yet. Select a hospital using the button below to initiate connection.",
+                                          context.l10n.noConnectedHospitalsDesc,
                                           textAlign: TextAlign.center,
                                           style: TextStyle(fontSize: 14, color: themeColors.textMuted),
                                         ),
@@ -262,7 +263,7 @@ class _ConnectedHospitalsScreenState extends ConsumerState<ConnectedHospitalsScr
                   ),
                   const SizedBox(height: 16),
                   CustomButton(
-                    buttonText: "Connect a Hospital",
+                    buttonText: context.l10n.connectAHospital,
                     buttonColor: themeColors.accentPrimary,
                     textStyle: TextStyle(color: themeColors.onAccentPrimary, fontWeight: FontWeight.bold),
                     onPressed: _showConnectHospitalBottomSheet,

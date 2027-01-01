@@ -131,91 +131,117 @@ class _SetPinScreenState extends State<SetPinScreen> {
     return Scaffold(
       backgroundColor: colors.bg,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          child: Column(
-            children: [
-              SizedBox(height: size.height * 0.03),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isLandscape = constraints.maxWidth > constraints.maxHeight && constraints.maxHeight < 560;
 
-              // Header Icon
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: colors.accentSubtle,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: colors.accentBorder),
+            final headerSection = Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: isLandscape ? 54 : 64,
+                  height: isLandscape ? 54 : 64,
+                  decoration: BoxDecoration(
+                    color: colors.accentSubtle,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.accentBorder),
+                  ),
+                  child: Icon(
+                    Icons.lock_outline_rounded,
+                    color: colors.accentPrimary,
+                    size: isLandscape ? 26 : 32,
+                  ),
                 ),
-                child: Icon(
-                  Icons.lock_outline_rounded,
-                  color: colors.accentPrimary,
-                  size: 32,
+                SizedBox(height: isLandscape ? 12 : 24),
+                Text(
+                  _isConfirmStep ? "Confirm 4-Digit PIN" : (widget.isResetMode ? "Set New 4-Digit PIN" : "Create 4-Digit Medikto PIN"),
+                  style: TextStyle(
+                    fontSize: isLandscape ? 19 : 22,
+                    fontWeight: FontWeight.bold,
+                    color: colors.textPrimary,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-              ),
-
-              const SizedBox(height: 24),
-
-              Text(
-                _isConfirmStep ? "Confirm 4-Digit PIN" : (widget.isResetMode ? "Set New 4-Digit PIN" : "Create 4-Digit Medikto PIN"),
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: colors.textPrimary,
+                const SizedBox(height: 8),
+                Text(
+                  _isConfirmStep
+                      ? "Re-enter your 4-digit PIN to confirm"
+                      : "This PIN will protect your medications and health records on this device",
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: colors.textSecondary,
+                    height: 1.4,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-                textAlign: TextAlign.center,
-              ),
-
-              const SizedBox(height: 8),
-
-              Text(
-                _isConfirmStep
-                    ? "Re-enter your 4-digit PIN to confirm"
-                    : "This PIN will protect your medications and health records on this device",
-                style: TextStyle(
-                  fontSize: 14,
-                  color: colors.textSecondary,
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-              ),
-
-              SizedBox(height: size.height * 0.04),
-
-              // 4 PIN Dots Indicator
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(4, (index) {
-                  final isFilled = index < _enteredPin.length;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 12),
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isFilled ? colors.accentPrimary : Colors.transparent,
-                      border: Border.all(
-                        color: isFilled ? colors.accentPrimary : colors.border,
-                        width: 2,
+                SizedBox(height: isLandscape ? 18 : 28),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(4, (index) {
+                    final isFilled = index < _enteredPin.length;
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 12),
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isFilled ? colors.accentPrimary : Colors.transparent,
+                        border: Border.all(
+                          color: isFilled ? colors.accentPrimary : colors.border,
+                          width: 2,
+                        ),
                       ),
-                    ),
-                  );
-                }),
-              ),
-
-              if (_isLoading) ...[
-                const SizedBox(height: 20),
-                Center(child: CircularProgressIndicator(color: colors.accentPrimary)),
+                    );
+                  }),
+                ),
+                if (_isLoading) ...[
+                  const SizedBox(height: 16),
+                  Center(child: CircularProgressIndicator(color: colors.accentPrimary)),
+                ],
               ],
+            );
 
-              const Spacer(),
-
-              // Custom Numeric Keypad
-              _buildKeypad(colors),
-
-              SizedBox(height: size.height * 0.02),
-            ],
-          ),
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - 32).clamp(0, double.infinity),
+                ),
+                child: isLandscape
+                    ? Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 760),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(child: headerSection),
+                              const SizedBox(width: 24),
+                              Expanded(child: _buildKeypad(colors)),
+                            ],
+                          ),
+                        ),
+                      )
+                    : Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 460),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Padding(
+                                padding: EdgeInsets.only(top: (size.height * 0.03).clamp(8, 28)),
+                                child: headerSection,
+                              ),
+                              const SizedBox(height: 24),
+                              _buildKeypad(colors),
+                            ],
+                          ),
+                        ),
+                      ),
+              ),
+            );
+          },
         ),
       ),
     );

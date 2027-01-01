@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
 import 'package:medikto/core/network/notification_manager.dart';
 import 'package:medikto/features/home/home_view/home_screen.dart';
 import 'package:medikto/features/profile/views/profile_screen.dart';
@@ -110,20 +111,20 @@ class _BaseBottomNavigationPageState extends State<BaseBottomNavigationPage> {
             landscapeLayout: BottomNavigationBarLandscapeLayout.linear,
             items: [
               BottomNavigationBarItem(
-                icon: buildNavItem(0, "assets/images/item1_selected.png", "assets/images/item1.png", "Home"),
-                label: "Home",
+                icon: buildNavItem(0, "assets/images/item1_selected.png", "assets/images/item1.png", context.l10n.navHome),
+                label: context.l10n.navHome,
               ),
               BottomNavigationBarItem(
-                icon: buildNavItem(1, "assets/images/item2-bg.png", "assets/images/item2-bg.png", "Medications"),
-                label: "Medications",
+                icon: buildNavItem(1, "assets/images/item2-bg.png", "assets/images/item2-bg.png", context.l10n.navMedications),
+                label: context.l10n.navMedications,
               ),
               BottomNavigationBarItem(
-                icon: buildNavItem(2, "assets/images/item3_selected.png", "assets/images/item3.png", "Add Reports"),
-                label: "Add Reports",
+                icon: buildNavItem(2, "assets/images/item3_selected.png", "assets/images/item3.png", context.l10n.navVitals),
+                label: context.l10n.navVitals,
               ),
               BottomNavigationBarItem(
-                icon: buildNavItem(3, "assets/images/item4.png", "assets/images/item4.png", "Profile"),
-                label: "Profile",
+                icon: buildNavItem(3, "assets/images/item4.png", "assets/images/item4.png", context.l10n.navProfile),
+                label: context.l10n.navProfile,
               ),
             ],
           ),

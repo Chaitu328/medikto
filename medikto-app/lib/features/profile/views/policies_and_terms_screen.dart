@@ -30,11 +30,16 @@ class PoliciesAndTermsScreen extends StatelessWidget {
         ),
         centerTitle: true,
       ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      body: SafeArea(
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
             Text(
               "Legal & Compliance",
               style: TextStyle(
@@ -82,7 +87,10 @@ class PoliciesAndTermsScreen extends StatelessWidget {
                 );
               },
             ),
-          ],
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

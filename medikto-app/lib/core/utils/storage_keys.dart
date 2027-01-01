@@ -6,4 +6,5 @@ class StorageKeys {
 
   static const String onboardingDone = "onboarding_done";
   static const String themeMode = "app_theme_mode";
+  static const String appLocale = "app_locale";
 }

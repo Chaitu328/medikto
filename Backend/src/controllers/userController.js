@@ -9,6 +9,7 @@ const Prescription = require("../models/prescriptionModel");
 const Log = require("../models/logModel");
 const Notification = require("../models/notificationModel");
 const HospitalLinkOTP = require("../models/hospitalLinkOtpModel");
+const PatientChurnEvent = require("../models/patientChurnModel");
 const OTP = require("../models/authModel");
 const {
   uploadBufferToS3,
@@ -679,6 +680,20 @@ exports.deleteProfile = async (req, res) => {
       ]);
     }
 
+    // 6b. Record anonymized churn event for Super Admin retention analytics (zero PII)
+    if (user.role === "patient" || user.role === "user") {
+      try {
+        const effectiveSub = getEffectiveSubscription(user);
+        await PatientChurnEvent.create({
+          plan: effectiveSub.isPremium ? "premium" : "basic",
+          reason: "account_deleted",
+          leftAt: new Date(),
+        });
+      } catch (churnErr) {
+        console.warn("[deleteProfile] Churn event log warning:", churnErr.message);
+      }
+    }
+
     // 7. Delete the primary User document
     await User.findByIdAndDelete(patientObjectId);
 
@@ -697,6 +712,31 @@ exports.deleteProfile = async (req, res) => {
   } catch (err) {
     console.error("[deleteProfile] Error deleting account:", err);
     res.status(500).json({ error: err.message });
+  }
+};
+
+exports.getPatientChurnEvents = async (req, res) => {
+  try {
+    const since = new Date();
+    since.setMonth(since.getMonth() - 12);
+
+    const events = await PatientChurnEvent.find({
+      leftAt: { $gte: since },
+    })
+      .select("plan reason leftAt -_id")
+      .sort({ leftAt: 1 })
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      count: events.length,
+      events,
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      error: err.message,
+    });
   }
 };
 

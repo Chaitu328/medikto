@@ -166,110 +166,136 @@ class _ChangePinScreenState extends State<ChangePinScreen> {
         ),
       ),
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-          child: Column(
-            children: [
-              SizedBox(height: size.height * 0.02),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isLandscape = constraints.maxWidth > constraints.maxHeight && constraints.maxHeight < 520;
 
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: colors.accentSubtle,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: colors.accentBorder),
-                ),
-                child: Icon(
-                  Icons.password_rounded,
-                  color: colors.accentPrimary,
-                  size: 30,
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              Text(
-                _title,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: colors.textPrimary,
-                ),
-                textAlign: TextAlign.center,
-              ),
-
-              const SizedBox(height: 8),
-
-              Text(
-                _subtitle,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: colors.textSecondary,
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-              ),
-
-              SizedBox(height: size.height * 0.035),
-
-              // PIN dots
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(4, (index) {
-                  final isFilled = index < _enteredPin.length;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 12),
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isFilled ? colors.accentPrimary : Colors.transparent,
-                      border: Border.all(
-                        color: isFilled ? colors.accentPrimary : colors.border,
-                        width: 2,
-                      ),
-                    ),
-                  );
-                }),
-              ),
-
-              if (_isLoading) ...[
-                const SizedBox(height: 16),
-                Center(child: CircularProgressIndicator(color: colors.accentPrimary)),
-              ],
-
-              if (_currentStep == ChangePinStep.currentPin) ...[
-                const SizedBox(height: 12),
-                TextButton(
-                  onPressed: () {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const PinLockScreen(),
-                      ),
-                    );
-                  },
-                  child: Text(
-                    "Forgot Current PIN?",
-                    style: TextStyle(
-                      color: colors.accentPrimary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
+            final headerSection = Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: isLandscape ? 52 : 64,
+                  height: isLandscape ? 52 : 64,
+                  decoration: BoxDecoration(
+                    color: colors.accentSubtle,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.accentBorder),
+                  ),
+                  child: Icon(
+                    Icons.password_rounded,
+                    color: colors.accentPrimary,
+                    size: isLandscape ? 24 : 30,
                   ),
                 ),
+                SizedBox(height: isLandscape ? 10 : 20),
+                Text(
+                  _title,
+                  style: TextStyle(
+                    fontSize: isLandscape ? 18 : 20,
+                    fontWeight: FontWeight.bold,
+                    color: colors.textPrimary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _subtitle,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: colors.textSecondary,
+                    height: 1.4,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: isLandscape ? 16 : 26),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(4, (index) {
+                    final isFilled = index < _enteredPin.length;
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 12),
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isFilled ? colors.accentPrimary : Colors.transparent,
+                        border: Border.all(
+                          color: isFilled ? colors.accentPrimary : colors.border,
+                          width: 2,
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+                if (_isLoading) ...[
+                  const SizedBox(height: 14),
+                  Center(child: CircularProgressIndicator(color: colors.accentPrimary)),
+                ],
+                if (_currentStep == ChangePinStep.currentPin) ...[
+                  const SizedBox(height: 10),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pushReplacement(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const PinLockScreen(),
+                        ),
+                      );
+                    },
+                    child: Text(
+                      "Forgot Current PIN?",
+                      style: TextStyle(
+                        color: colors.accentPrimary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ),
+                ],
               ],
+            );
 
-              const Spacer(),
-
-              // Numeric Keypad
-              _buildKeypad(colors),
-
-              SizedBox(height: size.height * 0.02),
-            ],
-          ),
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - 28).clamp(0, double.infinity),
+                ),
+                child: isLandscape
+                    ? Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 760),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Expanded(child: headerSection),
+                              const SizedBox(width: 24),
+                              Expanded(child: _buildKeypad(colors)),
+                            ],
+                          ),
+                        ),
+                      )
+                    : Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 460),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Padding(
+                                padding: EdgeInsets.only(top: (size.height * 0.02).clamp(6, 24)),
+                                child: headerSection,
+                              ),
+                              const SizedBox(height: 20),
+                              _buildKeypad(colors),
+                            ],
+                          ),
+                        ),
+                      ),
+              ),
+            );
+          },
         ),
       ),
     );

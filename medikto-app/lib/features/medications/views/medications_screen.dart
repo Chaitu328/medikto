@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
 import 'package:medikto/core/network/base_response.dart';
 import 'package:medikto/core/network/toast_utils.dart';
 import 'package:medikto/features/home/notifications/notification_screen.dart';
@@ -200,23 +201,23 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
           children: [
             const Icon(Icons.delete_forever_outlined, color: AppColors.missedRed, size: 28),
             const SizedBox(width: 10),
-            const Expanded(
+            Expanded(
               child: Text(
-                "Delete Medication?",
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                context.l10n.deleteMedicationTitle,
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
               ),
             ),
           ],
         ),
         content: Text(
-          "Are you sure you want to delete \"${item.name ?? 'this medication'}\"?\n\nPast medication history will be preserved, but future scheduled doses and reminders will be cancelled.",
+          context.l10n.deleteMedicationConfirm,
           style: TextStyle(color: colors.textSecondary, fontSize: 14, height: 1.4),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text(
-              "Cancel",
+              context.l10n.cancel,
               style: TextStyle(color: colors.accentPrimary, fontWeight: FontWeight.bold),
             ),
           ),
@@ -227,7 +228,7 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text("Delete"),
+            child: Text(context.l10n.delete),
           ),
         ],
       ),
@@ -371,7 +372,7 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
                       ),
                       const SizedBox(width: 10),
                       Text(
-                        "DAILY TIMELINE",
+                        context.l10n.todaysSchedule.toUpperCase(),
                         style: TextStyle(
                           color: colors.textSecondary,
                           fontSize: 11,
@@ -401,7 +402,7 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
                     child: Center(
                       child: Text(
-                        "Failed to load schedule",
+                        context.l10n.failedToLoadSchedule,
                         style: TextStyle(color: colors.textSecondary),
                       ),
                     ),
@@ -439,7 +440,7 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
                                 ),
                                 const SizedBox(height: 10),
                                 Text(
-                                  "No medications for this date",
+                                  context.l10n.noUpcomingDoses,
                                   style: TextStyle(color: colors.textSecondary),
                                 ),
                               ],
@@ -922,7 +923,7 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            "REMINDER: ACTION REQUIRED",
+                            context.l10n.reminderActionRequired,
                             style: TextStyle(
                               color: colors.onAccentPrimary,
                               fontSize: 10,
@@ -989,7 +990,7 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
                                 ),
                               )
                             : const Icon(Icons.check_circle_outline, size: 18),
-                        label: const Text("Mark as Taken"),
+                        label: Text(context.l10n.markAsTaken),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: colors.accentPrimary,
                           foregroundColor: colors.onAccentPrimary,
@@ -1013,7 +1014,7 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
                           color: colors.accentPrimary,
                         ),
                         label: Text(
-                          "Verify with Selfie",
+                          context.l10n.verifyWithSelfie,
                           style: TextStyle(
                             color: colors.textPrimary,
                             fontWeight: FontWeight.w600,
@@ -1046,18 +1047,18 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(color: dangerRed.withOpacity(0.3)),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.warning_amber_rounded,
                                 color: dangerRed,
                                 size: 12,
                               ),
-                              SizedBox(width: 5),
+                              const SizedBox(width: 5),
                               Text(
-                                "Missed Dose",
-                                style: TextStyle(
+                                context.l10n.missedDose,
+                                style: const TextStyle(
                                   color: dangerRed,
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
@@ -1087,7 +1088,7 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                "Medicine Taken",
+                                context.l10n.medicineTaken,
                                 style: TextStyle(
                                   color: colors.accentMedium,
                                   fontSize: 10,
@@ -1118,7 +1119,7 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                "Cancelled",
+                                context.l10n.statusCancelled,
                                 style: TextStyle(
                                   color: colors.textMuted,
                                   fontSize: 10,
@@ -1283,7 +1284,7 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  "QUICK ACTION",
+                  context.l10n.quickAction,
                   style: TextStyle(
                     color: colors.accentMedium,
                     fontSize: 10,
@@ -1301,7 +1302,7 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            "Add Medication",
+            context.l10n.addMedication,
             style: TextStyle(
               color: colors.textPrimary,
               fontSize: 22,
@@ -1310,7 +1311,7 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            "Keep track of your health by adding your daily prescriptions.",
+            context.l10n.addMedicationDesc,
             style: TextStyle(color: colors.textSecondary, fontSize: 14, height: 1.4),
           ),
           const SizedBox(height: 20),
@@ -1345,12 +1346,12 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  Icon(Icons.add_circle_outline, size: 20),
-                  SizedBox(width: 8),
+                children: [
+                  const Icon(Icons.add_circle_outline, size: 20),
+                  const SizedBox(width: 8),
                   Text(
-                    "Add New Medicine",
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    context.l10n.addMedication,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                 ],
               ),
@@ -1383,12 +1384,16 @@ class _MedicationsScreenState extends ConsumerState<MedicationsScreen> {
                 : null,
           ),
           const SizedBox(width: 12),
-          Text(
-            "My Medications",
-            style: TextStyle(
-              color: colors.textPrimary,
-              fontWeight: FontWeight.bold,
-              fontSize: 20,
+          Expanded(
+            child: Text(
+              context.l10n.myMedications,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: colors.textPrimary,
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+              ),
             ),
           ),
         ],

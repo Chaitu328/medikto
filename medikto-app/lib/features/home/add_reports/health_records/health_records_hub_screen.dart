@@ -686,13 +686,14 @@ class _HealthRecordsHubScreenState extends ConsumerState<HealthRecordsHubScreen>
     required VitalsModel? latestTemp,
     required bool isGuardian,
   }) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
     return GridView.count(
-      crossAxisCount: 2,
+      crossAxisCount: screenWidth >= 600 ? 4 : 2,
       crossAxisSpacing: 10,
       mainAxisSpacing: 10,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 1.15,
+      childAspectRatio: screenWidth >= 600 ? 1.05 : 1.12,
       children: [
         _buildVitalSummaryCard(
           title: "Blood Pressure",

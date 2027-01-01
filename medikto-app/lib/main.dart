@@ -1,14 +1,17 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:medikto/firebase_options.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
 import 'package:medikto/core/theme/theme_provider.dart';
 import 'package:medikto/core/network/notification_manager.dart';
 import 'package:medikto/core/security/app_lock_wrapper.dart';
+import 'package:medikto/l10n/app_localizations.dart';
 import 'package:medikto/splash_screen.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -40,6 +43,7 @@ class MyApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeNotifierProvider);
+    final activeLocale = ref.watch(localeNotifierProvider);
     final isDark = themeMode == ThemeMode.dark;
 
     // Dynamically update System Chrome Overlay Style based on active theme
@@ -65,9 +69,27 @@ class MyApp extends ConsumerWidget {
       darkTheme: AppThemes.darkTheme,
       themeMode: themeMode,
 
-      builder: (context, child) => AppLockWrapper(
-        navigatorKey: navigatorKey,
-        child: child ?? const SizedBox.shrink(),
+      // Multi-language support (English, Telugu, Hindi, Urdu)
+      locale: activeLocale,
+      supportedLocales: const [
+        Locale('en'),
+        Locale('te'),
+        Locale('hi'),
+        Locale('ur'),
+      ],
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+
+      builder: (context, child) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: AppLockWrapper(
+          navigatorKey: navigatorKey,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
 
       home: const SplashScreen(),

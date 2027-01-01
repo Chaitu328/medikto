@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
 import 'package:medikto/core/network/base_response.dart';
 import 'package:medikto/core/network/toast_utils.dart';
 import 'package:medikto/core/utils/widgets/custom_button.dart';
@@ -205,7 +206,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               SizedBox(height: size.height * 0.02),
 
               Text(
-                "Welcome Back!",
+                context.l10n.loginTitle,
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
@@ -216,7 +217,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               const SizedBox(height: 6),
 
               Text(
-                "Login with your registered phone number and OTP.",
+                context.l10n.loginSubtitle,
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w400,
@@ -307,7 +308,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   },
                                 )
                               : null,
-                          hintText: "Enter mobile number",
+                          hintText: context.l10n.phoneNumber,
                           hintStyle: TextStyle(
                             fontSize: 16,
                             color: colors.textMuted,

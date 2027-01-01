@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:medikto/core/constants/api_urls.dart';
 import 'package:medikto/core/constants/app_themes.dart';
+import 'package:medikto/core/localization/locale_provider.dart';
 import 'package:medikto/core/network/dio_client.dart';
 import 'package:medikto/core/network/toast_utils.dart';
 import 'package:medikto/core/security/app_lock_manager.dart';
@@ -241,7 +242,7 @@ class _FullHealthPdfSheetState extends State<FullHealthPdfSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        "Share Full Health Report",
+                        context.l10n.shareFullHealthPdf,
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
@@ -249,7 +250,7 @@ class _FullHealthPdfSheetState extends State<FullHealthPdfSheet> {
                         ),
                       ),
                       Text(
-                        "Choose date range & sections. Protected by your PIN.",
+                        context.l10n.shareFullHealthPdfSubtitle,
                         style: TextStyle(
                           fontSize: 12,
                           color: colors.textSecondary,
@@ -263,7 +264,7 @@ class _FullHealthPdfSheetState extends State<FullHealthPdfSheet> {
             const SizedBox(height: 18),
 
             Text(
-              "DATE RANGE",
+              context.l10n.dateRange,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -276,16 +277,16 @@ class _FullHealthPdfSheetState extends State<FullHealthPdfSheet> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _buildRangeChip("Last 7 Days", _PdfDateRange.last7, colors),
-                _buildRangeChip("Last 30 Days", _PdfDateRange.last30, colors),
-                _buildRangeChip("Last 90 Days", _PdfDateRange.last90, colors),
-                _buildRangeChip("All Time", _PdfDateRange.allTime, colors),
+                _buildRangeChip(context.l10n.last7Days, _PdfDateRange.last7, colors),
+                _buildRangeChip(context.l10n.last30Days, _PdfDateRange.last30, colors),
+                _buildRangeChip(context.l10n.last90Days, _PdfDateRange.last90, colors),
+                _buildRangeChip(context.l10n.allTime, _PdfDateRange.allTime, colors),
                 ChoiceChip(
                   label: Text(
                     _selectedRange == _PdfDateRange.custom &&
                             _customRange != null
                         ? "${DateFormat('dd MMM').format(_customRange!.start)} - ${DateFormat('dd MMM').format(_customRange!.end)}"
-                        : "Custom",
+                        : context.l10n.customRange,
                   ),
                   selected: _selectedRange == _PdfDateRange.custom,
                   onSelected: (_) => _pickCustomRange(),
@@ -304,7 +305,7 @@ class _FullHealthPdfSheetState extends State<FullHealthPdfSheet> {
             const SizedBox(height: 18),
 
             Text(
-              "INCLUDE IN PDF",
+              context.l10n.chooseSectionsToInclude.toUpperCase(),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -314,15 +315,15 @@ class _FullHealthPdfSheetState extends State<FullHealthPdfSheet> {
             ),
             const SizedBox(height: 6),
             _buildSectionTile(
-              title: "Medications",
-              subtitle: "Active & past medicines, dosage, timings & instructions",
+              title: context.l10n.includeMedications,
+              subtitle: context.l10n.pdfMedicationsSubtitle,
               value: _includeMedications,
               onChanged: (v) => setState(() => _includeMedications = v),
               colors: colors,
             ),
             _buildSectionTile(
-              title: "Dose Verification & Adherence",
-              subtitle: "Adherence %, Selfie Verified vs Manual log & timestamps",
+              title: context.l10n.includeVerification,
+              subtitle: context.l10n.pdfVerificationSubtitle,
               value: _includeVerification,
               onChanged: (v) => setState(() {
                 _includeVerification = v;
@@ -338,7 +339,7 @@ class _FullHealthPdfSheetState extends State<FullHealthPdfSheet> {
                   contentPadding: EdgeInsets.zero,
                   activeThumbColor: colors.accentPrimary,
                   title: Text(
-                    "Include Selfie Proof Photos",
+                    context.l10n.includeSelfieThumbnails,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -346,7 +347,7 @@ class _FullHealthPdfSheetState extends State<FullHealthPdfSheet> {
                     ),
                   ),
                   subtitle: Text(
-                    "Embeds up to 12 recent selfie thumbnails (larger PDF)",
+                    context.l10n.pdfSelfieThumbnailsSubtitle,
                     style: TextStyle(fontSize: 11, color: colors.textMuted),
                   ),
                   value: _includeSelfieThumbnails,
@@ -355,15 +356,15 @@ class _FullHealthPdfSheetState extends State<FullHealthPdfSheet> {
                 ),
               ),
             _buildSectionTile(
-              title: "Vitals",
-              subtitle: "Blood Pressure, Heart Rate, Blood Sugar & Temperature",
+              title: context.l10n.includeVitals,
+              subtitle: context.l10n.pdfVitalsSubtitle,
               value: _includeVitals,
               onChanged: (v) => setState(() => _includeVitals = v),
               colors: colors,
             ),
             _buildSectionTile(
-              title: "Medical Reports & Prescriptions",
-              subtitle: "Uploaded lab reports, medical documents & prescriptions",
+              title: context.l10n.includeReports,
+              subtitle: context.l10n.pdfReportsSubtitle,
               value: _includeReports,
               onChanged: (v) => setState(() => _includeReports = v),
               colors: colors,
@@ -386,7 +387,7 @@ class _FullHealthPdfSheetState extends State<FullHealthPdfSheet> {
                       )
                     : const Icon(Icons.lock_outline_rounded, size: 18),
                 label: Text(
-                  _isSharing ? "Preparing PDF..." : "Verify PIN & Share PDF",
+                  _isSharing ? context.l10n.generatingPdf : context.l10n.verifyPinAndShare,
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,

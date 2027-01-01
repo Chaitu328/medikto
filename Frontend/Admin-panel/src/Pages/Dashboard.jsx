@@ -61,6 +61,7 @@ export default function Dashboard() {
     vitals: [],
     patients: [],
     hospitals: [],
+    churnEvents: [],
     prescriptions: [],
     adherence: {},
     loading: true,
@@ -107,6 +108,7 @@ export default function Dashboard() {
         adherenceRes,
         patientsRes,
         hospitalsRes,
+        churnRes,
       ] = await Promise.all([
         api.get("/medications").catch(() => ({ data: [] })),
         api.get("/reports").catch(() => ({ data: [] })),
@@ -116,6 +118,7 @@ export default function Dashboard() {
         api.get("/adherence").catch(() => ({ data: {} })),
         api.get("/users").catch(() => ({ data: [] })),
         isSuperAdmin ? api.get("/hospitals").catch(() => ({ data: [] })) : Promise.resolve({ data: [] }),
+        isSuperAdmin ? api.get("/superadmin/patient-churn").catch(() => ({ data: { events: [] } })) : Promise.resolve({ data: { events: [] } }),
       ]);
 
       const medications = normalizeArray(medicationsRes, "medications");
@@ -128,6 +131,7 @@ export default function Dashboard() {
         (user) => user.role === "patient" || user.role === "user"
       );
       const hospitals = normalizeArray(hospitalsRes, "hospitals");
+      const churnEvents = normalizeArray(churnRes, "events");
 
       const adherenceChart = adherence?.data?.length
         ? adherence.data.slice(0, 7).map((item, index) => ({
@@ -153,6 +157,7 @@ export default function Dashboard() {
         vitals,
         patients,
         hospitals,
+        churnEvents,
         prescriptions,
         adherence,
         loading: false,
@@ -167,6 +172,7 @@ export default function Dashboard() {
         vitals: [],
         patients: [],
         hospitals: [],
+        churnEvents: [],
         prescriptions: [],
         adherence: {},
         loading: false,
@@ -332,6 +338,7 @@ export default function Dashboard() {
 
   const joiningBarData = useMemo(() => {
     const activePatients = (dashboard.patients || []).filter((p) => !p.otpCode);
+    const churnEvents = dashboard.churnEvents || [];
     const now = new Date();
 
     if (joiningRange === "7d") {
@@ -346,6 +353,7 @@ export default function Dashboard() {
           label: d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric" }),
           basic: 0,
           premium: 0,
+          left: 0,
         });
       }
       const map = Object.fromEntries(buckets.map((b) => [b.key, b]));
@@ -357,6 +365,17 @@ export default function Dashboard() {
           if (isPatientPremium(p)) map[key].premium += 1;
           else map[key].basic += 1;
         }
+        if ((p.accountStatus || "").toLowerCase() === "disabled" && p.updatedAt) {
+          const ld = new Date(p.updatedAt);
+          const lKey = `${ld.getFullYear()}-${ld.getMonth()}-${ld.getDate()}`;
+          if (map[lKey]) map[lKey].left += 1;
+        }
+      });
+      churnEvents.forEach((ev) => {
+        if (!ev.leftAt) return;
+        const d = new Date(ev.leftAt);
+        const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+        if (map[key]) map[key].left += 1;
       });
       return buckets;
     }
@@ -371,6 +390,7 @@ export default function Dashboard() {
         label: d.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }),
         basic: 0,
         premium: 0,
+        left: 0,
       });
     }
     const map = Object.fromEntries(buckets.map((b) => [b.key, b]));
@@ -382,15 +402,28 @@ export default function Dashboard() {
         if (isPatientPremium(p)) map[key].premium += 1;
         else map[key].basic += 1;
       }
+      if ((p.accountStatus || "").toLowerCase() === "disabled" && p.updatedAt) {
+        const ld = new Date(p.updatedAt);
+        const lKey = `${ld.getFullYear()}-${ld.getMonth()}`;
+        if (map[lKey]) map[lKey].left += 1;
+      }
+    });
+    churnEvents.forEach((ev) => {
+      if (!ev.leftAt) return;
+      const d = new Date(ev.leftAt);
+      const key = `${d.getFullYear()}-${d.getMonth()}`;
+      if (map[key]) map[key].left += 1;
     });
     return buckets;
-  }, [dashboard.patients, joiningRange, isPatientPremium]);
+  }, [dashboard.patients, dashboard.churnEvents, joiningRange, isPatientPremium]);
 
-  // JOINING BAR CHART TOOLTIP
+  // JOINING & CHURN BAR CHART TOOLTIP
   const JoiningTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
       const basicVal = payload.find((p) => p.dataKey === "basic")?.value || 0;
       const premiumVal = payload.find((p) => p.dataKey === "premium")?.value || 0;
+      const leftVal = payload.find((p) => p.dataKey === "left")?.value || 0;
+      const net = basicVal + premiumVal - leftVal;
       return (
         <div className="bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-xl px-4 py-3 shadow-xl shadow-slate-900/10">
           <p className="text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">
@@ -400,20 +433,29 @@ export default function Dashboard() {
             <div className="flex items-center justify-between gap-4">
               <span className="flex items-center gap-1.5 text-slate-600 font-medium">
                 <span className="w-2.5 h-2.5 rounded-sm bg-[#F59E0B]" />
-                Premium
+                Premium Joined
               </span>
               <span className="font-bold text-slate-900">{premiumVal}</span>
             </div>
             <div className="flex items-center justify-between gap-4">
               <span className="flex items-center gap-1.5 text-slate-600 font-medium">
                 <span className="w-2.5 h-2.5 rounded-sm bg-[#2563EB]" />
-                Basic (Free)
+                Basic Joined
               </span>
               <span className="font-bold text-slate-900">{basicVal}</span>
             </div>
+            <div className="flex items-center justify-between gap-4">
+              <span className="flex items-center gap-1.5 text-slate-600 font-medium">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#EF4444]" />
+                Patients Left
+              </span>
+              <span className="font-bold text-red-600">{leftVal}</span>
+            </div>
             <div className="pt-1 mt-1 border-t border-slate-100 flex items-center justify-between gap-4">
-              <span className="text-slate-500 font-semibold">Total Joined</span>
-              <span className="font-bold text-slate-900">{basicVal + premiumVal}</span>
+              <span className="text-slate-500 font-semibold">Net Growth</span>
+              <span className={`font-bold ${net >= 0 ? "text-emerald-600" : "text-red-600"}`}>
+                {net >= 0 ? `+${net}` : net}
+              </span>
             </div>
           </div>
         </div>
@@ -790,7 +832,7 @@ export default function Dashboard() {
               </div>
               <div className="flex items-center gap-2 mt-3 flex-wrap">
                 <span className="text-[#64748B] text-xs font-medium">
-                  ₹{superAdminStats.pricePerMember}/mo · {superAdminStats.premiumPercentage}% conversion
+                  {superAdminStats.premiumPercentage}% conversion
                 </span>
               </div>
             </div>
@@ -868,10 +910,10 @@ export default function Dashboard() {
                 <div>
                   <h3 className="text-lg font-bold text-[#0F172A] flex items-center gap-2">
                     <BarChart3 className="w-5 h-5 text-[#2563EB]" />
-                    Patients Joining Overview
+                    Patients Joined vs. Left
                   </h3>
                   <p className="text-sm text-[#64748B] mt-1">
-                    New patient registrations split by Basic (Free) and Premium plans
+                    New registrations (Basic &amp; Premium) compared with patients leaving
                   </p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -926,17 +968,24 @@ export default function Dashboard() {
                     />
                     <Bar
                       dataKey="basic"
-                      name="Basic (Free)"
+                      name="Basic Joined"
                       fill="#2563EB"
                       radius={[8, 8, 0, 0]}
-                      maxBarSize={32}
+                      maxBarSize={26}
                     />
                     <Bar
                       dataKey="premium"
-                      name="Premium"
+                      name="Premium Joined"
                       fill="#F59E0B"
                       radius={[8, 8, 0, 0]}
-                      maxBarSize={32}
+                      maxBarSize={26}
+                    />
+                    <Bar
+                      dataKey="left"
+                      name="Patients Left"
+                      fill="#EF4444"
+                      radius={[8, 8, 0, 0]}
+                      maxBarSize={26}
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -1026,9 +1075,6 @@ export default function Dashboard() {
                   <Crown className="w-5 h-5 text-amber-500" />
                   Premium Plan Summary
                 </h3>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200/70 px-2.5 py-1 rounded-lg">
-                  ₹{superAdminStats.pricePerMember}/mo
-                </span>
               </div>
 
               {/* Accumulated Revenue Box */}
@@ -1041,11 +1087,6 @@ export default function Dashboard() {
                     ₹{superAdminStats.totalAccumulatedPrice.toLocaleString("en-IN")}
                   </span>
                 </div>
-                <p className="text-xs text-amber-900/75 mt-1.5">
-                  {superAdminStats.loggedRazorpayTotal > 0
-                    ? `₹${superAdminStats.loggedRazorpayTotal.toLocaleString("en-IN")} verified via Razorpay`
-                    : `${superAdminStats.premiumCount} active Premium × ₹${superAdminStats.pricePerMember}`}
-                </p>
               </div>
 
               {/* Plan Split Bar */}

@@ -35,39 +35,41 @@ class _AccountCreateSuccessState extends State<AccountCreateSuccess> {
       ),
       child: Scaffold(
         backgroundColor: colors.bg,
-        body: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        body: SafeArea(
           child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Image.asset(
-                  "assets/images/account-create-success.png",
-                  height: 200,
-                  width: 240,
-                  fit: BoxFit.contain,
-                ),
-                SizedBox(height: MediaQuery.sizeOf(context).height * 0.02),
-                Text(
-                  "Account Created Successfully",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: colors.textPrimary,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    "assets/images/account-create-success.png",
+                    height: 180,
+                    width: 220,
+                    fit: BoxFit.contain,
                   ),
-                ),
-                SizedBox(height: MediaQuery.sizeOf(context).height * 0.012),
-                Text(
-                  "Your health journey starts here",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w400,
-                    color: colors.textSecondary,
+                  const SizedBox(height: 18),
+                  Text(
+                    "Account Created Successfully",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: colors.textPrimary,
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 10),
+                  Text(
+                    "Your health journey starts here",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w400,
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
