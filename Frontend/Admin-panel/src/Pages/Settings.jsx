@@ -4,6 +4,7 @@
 // =====================================================
 
 import React, { useState, useEffect, useCallback } from "react";
+import { getAuthUser, getAuthToken, updateAuthToken, decodeJwtPayload } from "../Utils/authStorage";
 import {
   Settings,
   ShieldCheck,
@@ -460,7 +461,7 @@ const SecuritySection = ({ user, onToast }) => {
         code: disableForm.code.trim(),
       });
       if (res.data?.token) {
-        localStorage.setItem("token", res.data.token);
+        updateAuthToken(res.data.token);
       }
       setMfaStatus({ enabled: false, remainingRecoveryCodes: 0, loaded: true });
       setDisableForm({ open: false, password: "", code: "" });
@@ -520,7 +521,7 @@ const SecuritySection = ({ user, onToast }) => {
       });
 
       if (res?.data?.token) {
-        localStorage.setItem("token", res.data.token);
+        updateAuthToken(res.data.token);
       }
 
       notify.success("Password updated", "Password updated successfully. Previous sessions have been invalidated.");
@@ -1149,24 +1150,24 @@ setPlatformStats({
   fetchPlatformStats();
 }, [user]);
 
-  // Detect role from localStorage or auth context
+  // Detect role from portal-scoped auth storage
   const detectUserRole = useCallback(() => {
     try {
-      // Try localStorage first
-      const storedUser = localStorage.getItem("user");
+      const storedUser = getAuthUser();
       if (storedUser) {
-        const parsed = JSON.parse(storedUser);
-        return parsed;
+        return storedUser;
       }
 
       // Fallback: try auth token payload
-      const token = localStorage.getItem("token") || localStorage.getItem("accessToken");
+      const token = getAuthToken();
       if (token) {
-        const payload = JSON.parse(atob(token.split(".")[1]));
-        return { role: payload.role || payload.userType || "admin", ...payload };
+        const payload = decodeJwtPayload(token);
+        if (payload) {
+          return { role: payload.role || payload.userType || "admin", ...payload };
+        }
       }
 
-      // Default fallback for demo
+      // Default fallback
       return { role: "admin", fullName: "Dr. Sarah Johnson", email: "sarah.johnson@medikto.com", phoneNumber: "+1 (555) 123-4567" };
     } catch (e) {
       return { role: "admin", fullName: "Dr. Sarah Johnson", email: "sarah.johnson@medikto.com", phoneNumber: "+1 (555) 123-4567" };

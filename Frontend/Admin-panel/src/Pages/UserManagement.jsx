@@ -5,6 +5,7 @@ import api from "../Api/axios.js";
 import { format } from "date-fns";
 import { notify } from "../Components/Notification";
 import { normalizeApiError } from "../Utils/apiErrorHandler";
+import { getAuthRole } from "../Utils/authStorage";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search,
@@ -248,6 +249,44 @@ const AnalyticsCard = ({ title, count, icon: Icon, color, description, trend, tr
   );
 };
 
+// ─── Shared User Normalization Helpers ──────────────────────────────────────
+
+const getNormalizedStatus = (u) => {
+  const raw = (u?.accountStatus || u?.status || "").toLowerCase();
+  if (raw === "disabled" || raw === "inactive" || raw === "suspended") return "inactive";
+  if (raw === "pending") return "pending";
+  if (raw === "active") return "active";
+  return u?.isVerified ? "active" : "pending";
+};
+
+const getUserHospitalIds = (u) => {
+  const ids = new Set();
+  if (u?.hospitalId) ids.add(String(u.hospitalId));
+  if (u?.hospital) {
+    const hId = typeof u.hospital === "object" ? u.hospital._id || u.hospital.id : u.hospital;
+    if (hId) ids.add(String(hId));
+  }
+  if (Array.isArray(u?.hospitals)) {
+    u.hospitals.forEach((h) => {
+      const hId = typeof h === "object" ? h?._id || h?.id : h;
+      if (hId) ids.add(String(hId));
+    });
+  }
+  return Array.from(ids);
+};
+
+const getUserHospitalDisplay = (u, hospitalsMap = {}) => {
+  const ids = getUserHospitalIds(u);
+  if (ids.length === 0) return "N/A";
+  const names = ids.map((id) => hospitalsMap[id] || id).filter(Boolean);
+  return names.join(", ") || "N/A";
+};
+
+const isUserPremium = (u) =>
+  (u?.subscription || "").toLowerCase() === "premium" ||
+  (u?.subscriptionDetails?.plan || "").toLowerCase() === "premium" ||
+  u?.subscriptionDetails?.isPremium === true;
+
 // ─── User Drawer ──────────────────────────────────────────────────────────
 
 const UserDrawer = ({
@@ -255,26 +294,27 @@ const UserDrawer = ({
   isOpen,
   onClose,
   onEdit,
-  onResetPassword,
   onDeactivate,
   onDelete,
   onAssignHospital,
-  onAssignGuardian,
   onUserUpdated,
   isSuperAdmin,
+  hospitalsMap = {},
 }) => {
-  const [showUpgradeConfirm, setShowUpgradeConfirm] = useState(false);
-  const [isUpgrading, setIsUpgrading] = useState(false);
-  const [upgradeError, setUpgradeError] = useState("");
+  const [planActionMode, setPlanActionMode] = useState(null); // "grant" | "revoke" | null
+  const [isUpdatingPlan, setIsUpdatingPlan] = useState(false);
+  const [planError, setPlanError] = useState("");
 
   if (!user) return null;
 
-  const isPatient = (user?.role || "").toLowerCase() === "patient" || (user?.role || "").toLowerCase() === "user";
-  const isPremium =
-    (user?.subscription || "").toLowerCase() === "premium" ||
-    (user?.subscriptionDetails?.plan || "").toLowerCase() === "premium" ||
-    user?.subscriptionDetails?.isPremium === true;
-  const currentPlan = isPremium ? "Premium" : "Free";
+  const userRoleLower = (user?.role || "").toLowerCase();
+  const isPatient = userRoleLower === "patient" || userRoleLower === "user";
+  const isGuardian = userRoleLower === "guardian";
+  const isPremium = isUserPremium(user);
+  const currentPlan = isPremium ? "Premium" : "Basic";
+  const effectiveStatus = getNormalizedStatus(user);
+  const hospitalDisplay = getUserHospitalDisplay(user, hospitalsMap);
+  const linkedHospitalCount = getUserHospitalIds(user).length;
   const displayName = user.name || [user.firstName, user.lastName].filter(Boolean).join(" ") || "User";
 
   const getRoleVariant = (role) => {
@@ -297,7 +337,7 @@ const UserDrawer = ({
     switch (status?.toLowerCase()) {
       case "active": case "verified": return "success";
       case "pending": return "warning";
-      case "inactive": case "suspended": return "danger";
+      case "inactive": case "suspended": case "disabled": return "danger";
       default: return "default";
     }
   };
@@ -315,50 +355,69 @@ const UserDrawer = ({
     { icon: Clock, label: "Last Login", date: user.lastLogin, color: "text-slate-500" },
   ].filter(item => item.date);
 
-  const handleConfirmUpgrade = async () => {
+  const handleConfirmPlanChange = async () => {
+    if (!planActionMode) return;
+    const isGrant = planActionMode === "grant";
     try {
-      setIsUpgrading(true);
-      setUpgradeError("");
+      setIsUpdatingPlan(true);
+      setPlanError("");
       const patientId = user._id || user.id;
 
       const res = await api.post("/subscription/admin-grant", {
         patientId,
-        action: "grant",
-        durationDays: 365,
+        action: isGrant ? "grant" : "revoke",
+        ...(isGrant ? { durationDays: 365 } : {}),
       });
 
       if (res.data?.success) {
-        notify.success("Subscription upgraded", `Upgraded ${displayName} to Premium successfully!`);
-        const updatedPatient = {
-          ...user,
-          subscription: "premium",
-          subscriptionDetails: {
-            ...(user.subscriptionDetails || {}),
-            plan: "premium",
-            status: "active",
-            isPremium: true,
-            subscriptionStart: res.data.patient?.subscriptionDetails?.subscriptionStart || new Date().toISOString(),
-            subscriptionEnd: res.data.patient?.subscriptionDetails?.subscriptionEnd,
-            grantType: "admin_grant",
-            durationDays: 365,
-          },
-        };
+        notify.success(
+          isGrant ? "Subscription upgraded" : "Converted to Basic",
+          isGrant
+            ? `Upgraded ${displayName} to Premium successfully!`
+            : `Converted ${displayName} back to Basic (Free) plan.`
+        );
+        const updatedPatient = isGrant
+          ? {
+              ...user,
+              subscription: "premium",
+              subscriptionDetails: {
+                ...(user.subscriptionDetails || {}),
+                plan: "premium",
+                status: "active",
+                isPremium: true,
+                subscriptionStart: res.data.patient?.subscriptionDetails?.subscriptionStart || new Date().toISOString(),
+                subscriptionEnd: res.data.patient?.subscriptionDetails?.subscriptionEnd,
+                grantType: "admin_grant",
+                durationDays: 365,
+              },
+            }
+          : {
+              ...user,
+              subscription: "free",
+              subscriptionDetails: {
+                ...(user.subscriptionDetails || {}),
+                plan: "free",
+                status: "active",
+                isPremium: false,
+                grantType: "admin_revoked",
+              },
+            };
 
         if (onUserUpdated) {
           onUserUpdated(updatedPatient);
         }
-        setShowUpgradeConfirm(false);
+        setPlanActionMode(null);
       } else {
-        const msg = res.data?.message || "Failed to upgrade subscription";
-        setUpgradeError(msg);
-        notify.error("Upgrade failed", msg);
+        const msg = res.data?.message || "Failed to update subscription";
+        setPlanError(msg);
+        notify.error("Update failed", msg);
       }
     } catch (err) {
-      const { title, description } = normalizeApiError(err, "Unable to upgrade subscription");
-      setUpgradeError(description);
+      const { title, description } = normalizeApiError(err, "Unable to update subscription");
+      setPlanError(description);
       notify.error(title, description);
     } finally {
-      setIsUpgrading(false);
+      setIsUpdatingPlan(false);
     }
   };
 
@@ -404,7 +463,7 @@ const UserDrawer = ({
                       </span>
                     )}
                   </div>
-                  <div className={`absolute bottom-1 right-1 w-6 h-6 rounded-full border-2 border-white flex items-center justify-center ${user.status === "active" ? "bg-emerald-500" : user.status === "pending" ? "bg-amber-500" : "bg-red-500"}`}>
+                  <div className={`absolute bottom-1 right-1 w-6 h-6 rounded-full border-2 border-white flex items-center justify-center ${effectiveStatus === "active" ? "bg-emerald-500" : effectiveStatus === "pending" ? "bg-amber-500" : "bg-red-500"}`}>
                     <div className="w-2 h-2 bg-white rounded-full" />
                   </div>
                 </div>
@@ -412,7 +471,7 @@ const UserDrawer = ({
                 <p className="text-sm text-slate-500 mt-0.5">{user.email || user.phone || "No contact"}</p>
                 <div className="flex items-center justify-center gap-2 mt-3">
                   <Badge variant={getRoleVariant(user.role)}>{user.role}</Badge>
-                  <Badge variant={getStatusVariant(user.status)}>{user.status}</Badge>
+                  <Badge variant={getStatusVariant(effectiveStatus)} className="capitalize">{effectiveStatus}</Badge>
                 </div>
               </div>
 
@@ -422,38 +481,65 @@ const UserDrawer = ({
                 <div className="grid grid-cols-2 gap-4">
                   <InfoItem icon={Phone} label="Phone" value={user.phone || "N/A"} />
                   <InfoItem icon={Mail} label="Email" value={user.email || "N/A"} />
-                  <InfoItem icon={Building2} label="Hospital" value={user.hospital || "N/A"} />
-                  <InfoItem icon={Shield} label="Subscription" value={
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Badge variant={getSubscriptionVariant(currentPlan)}>
-                        {isPremium && <Crown className="w-3 h-3 text-amber-600 inline mr-0.5" />}
-                        {currentPlan}
-                      </Badge>
-                      {isPatient && !isPremium && isSuperAdmin && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setUpgradeError("");
-                            setShowUpgradeConfirm(true);
-                          }}
-                          className="text-xs font-semibold text-[#2563EB] hover:text-blue-700 hover:underline inline-flex items-center gap-1 transition-colors cursor-pointer"
-                          title="Upgrade patient to Premium"
-                        >
-                          <Crown className="w-3 h-3 text-amber-500" />
-                          Upgrade to Premium
-                        </button>
-                      )}
-                    </div>
-                  } />
+                  <InfoItem icon={Building2} label="Hospital" value={hospitalDisplay} />
+                  {isPatient && (
+                    <InfoItem icon={Shield} label="Subscription" value={
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge variant={getSubscriptionVariant(currentPlan)}>
+                          {isPremium && <Crown className="w-3 h-3 text-amber-600 inline mr-0.5" />}
+                          {currentPlan}
+                        </Badge>
+                        {isSuperAdmin && !isPremium && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPlanError("");
+                              setPlanActionMode("grant");
+                            }}
+                            className="text-xs font-semibold text-[#2563EB] hover:text-blue-700 hover:underline inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            title="Upgrade patient to Premium"
+                          >
+                            <Crown className="w-3 h-3 text-amber-500" />
+                            Upgrade to Premium
+                          </button>
+                        )}
+                        {isSuperAdmin && isPremium && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPlanError("");
+                              setPlanActionMode("revoke");
+                            }}
+                            className="text-xs font-semibold text-slate-600 hover:text-red-600 hover:underline inline-flex items-center gap-1 transition-colors cursor-pointer"
+                            title="Convert patient back to Basic (Free)"
+                          >
+                            Convert to Basic
+                          </button>
+                        )}
+                      </div>
+                    } />
+                  )}
                 </div>
               </div>
 
-              {/* Stats */}
-              <div className="grid grid-cols-3 gap-3">
-                <StatBox label="Guardians" value={user.guardianCount || 0} />
-                <StatBox label="Patients" value={user.patientCount || 0} />
-                <StatBox label="Sessions" value={user.sessionCount || 0} />
-              </div>
+              {/* Role-Aware Stats (no confusing "Patients" box on a Patient profile) */}
+              {isPatient ? (
+                <div className="grid grid-cols-3 gap-3">
+                  <StatBox label="Guardians" value={user.guardianCount || 0} />
+                  <StatBox label="Hospitals" value={linkedHospitalCount} />
+                  <StatBox label="Plan" value={currentPlan} />
+                </div>
+              ) : isGuardian ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <StatBox label="Linked Patients" value={user.patientCount ?? user.guardianFor?.length ?? 0} />
+                  <StatBox label="Status" value={effectiveStatus.charAt(0).toUpperCase() + effectiveStatus.slice(1)} />
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <StatBox label="Hospital" value={hospitalDisplay === "N/A" ? "All / None" : hospitalDisplay} />
+                  <StatBox label="Status" value={effectiveStatus.charAt(0).toUpperCase() + effectiveStatus.slice(1)} />
+                </div>
+              )}
 
               {/* Dates */}
               <div className="bg-slate-50 rounded-2xl p-5 space-y-3">
@@ -475,33 +561,41 @@ const UserDrawer = ({
 
               {/* Actions */}
               <div className="space-y-2">
-                {isPatient && !isPremium && isSuperAdmin && (
+                {isPatient && isSuperAdmin && !isPremium && (
                   <Button
                     variant="primary"
                     className="w-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white shadow-sm font-semibold border-0"
                     icon={Crown}
                     onClick={() => {
-                      setUpgradeError("");
-                      setShowUpgradeConfirm(true);
+                      setPlanError("");
+                      setPlanActionMode("grant");
                     }}
                   >
                     Upgrade to Premium
                   </Button>
                 )}
+                {isPatient && isSuperAdmin && isPremium && (
+                  <Button
+                    variant="secondary"
+                    className="w-full border-amber-300 text-amber-800 hover:bg-amber-50 font-semibold"
+                    icon={Shield}
+                    onClick={() => {
+                      setPlanError("");
+                      setPlanActionMode("revoke");
+                    }}
+                  >
+                    Convert to Basic (Free)
+                  </Button>
+                )}
                 <Button variant="primary" className="w-full" icon={Edit2} onClick={() => onEdit(user)}>
                   Edit User
                 </Button>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button variant="secondary" icon={Key} onClick={() => onResetPassword(user)}>
-                    Reset Password
-                  </Button>
-                  <Button variant="secondary" icon={Building2} onClick={() => onAssignHospital(user)}>
-                    Assign Hospital
-                  </Button>
-                </div>
+                <Button variant="secondary" className="w-full" icon={Building2} onClick={() => onAssignHospital(user)}>
+                  Assign Hospital
+                </Button>
                 <div className="grid grid-cols-2 gap-2">
                   <Button variant="danger" icon={Ban} onClick={() => onDeactivate(user)}>
-                    {user.status === "active" ? "Deactivate" : "Activate"}
+                    {effectiveStatus === "active" ? "Deactivate" : "Activate"}
                   </Button>
                   <Button variant="danger" icon={Trash2} onClick={() => onDelete(user)}>
                     Delete User
@@ -511,12 +605,12 @@ const UserDrawer = ({
             </div>
           </motion.div>
 
-          {/* Upgrade Confirmation Modal inside Drawer */}
+          {/* Plan Upgrade / Convert to Basic Confirmation Modal inside Drawer */}
           <AnimatePresence>
-            {showUpgradeConfirm && (
+            {planActionMode && (
               <div
                 className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-                onClick={() => !isUpgrading && setShowUpgradeConfirm(false)}
+                onClick={() => !isUpdatingPlan && setPlanActionMode(null)}
               >
                 <motion.div
                   initial={{ opacity: 0, scale: 0.95 }}
@@ -527,12 +621,20 @@ const UserDrawer = ({
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                      <Crown className="w-5 h-5" />
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                      planActionMode === "grant" ? "bg-amber-50 text-amber-600" : "bg-slate-100 text-slate-700"
+                    }`}>
+                      {planActionMode === "grant" ? <Crown className="w-5 h-5" /> : <Shield className="w-5 h-5" />}
                     </div>
                     <div>
-                      <h3 className="text-lg font-bold text-slate-900">Upgrade to Premium</h3>
-                      <p className="text-xs text-slate-500">Confirm subscription upgrade for this patient</p>
+                      <h3 className="text-lg font-bold text-slate-900">
+                        {planActionMode === "grant" ? "Upgrade to Premium" : "Convert to Basic (Free)"}
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        {planActionMode === "grant"
+                          ? "Confirm subscription upgrade for this patient"
+                          : "Confirm downgrading this patient back to the Basic (Free) plan"}
+                      </p>
                     </div>
                   </div>
 
@@ -563,49 +665,70 @@ const UserDrawer = ({
                   </div>
 
                   {/* Plan Transition */}
-                  <div className="bg-amber-50/50 border border-amber-200/70 rounded-xl p-3.5 mb-5">
+                  <div className={`rounded-xl p-3.5 mb-5 border ${
+                    planActionMode === "grant"
+                      ? "bg-amber-50/50 border-amber-200/70"
+                      : "bg-slate-50 border-slate-200"
+                  }`}>
                     <div className="flex items-center justify-between">
                       <div className="text-center flex-1">
                         <p className="text-[11px] text-slate-500 uppercase font-semibold">Current Plan</p>
-                        <Badge variant="gray" className="mt-1">Free</Badge>
+                        {planActionMode === "grant" ? (
+                          <Badge variant="gray" className="mt-1">Basic</Badge>
+                        ) : (
+                          <Badge variant="gold" className="mt-1">
+                            <Crown className="w-3 h-3 text-amber-600 inline mr-0.5" />
+                            Premium
+                          </Badge>
+                        )}
                       </div>
                       <div className="px-3 text-amber-500 font-bold text-lg">&rarr;</div>
                       <div className="text-center flex-1">
-                        <p className="text-[11px] text-amber-800 uppercase font-semibold">Upgraded Plan</p>
-                        <Badge variant="gold" className="mt-1">
-                          <Crown className="w-3 h-3 text-amber-600 inline mr-0.5" />
-                          Premium
-                        </Badge>
+                        <p className="text-[11px] text-slate-700 uppercase font-semibold">New Plan</p>
+                        {planActionMode === "grant" ? (
+                          <Badge variant="gold" className="mt-1">
+                            <Crown className="w-3 h-3 text-amber-600 inline mr-0.5" />
+                            Premium
+                          </Badge>
+                        ) : (
+                          <Badge variant="gray" className="mt-1">Basic</Badge>
+                        )}
                       </div>
                     </div>
-                    <p className="text-xs text-amber-900/80 mt-3 text-center leading-relaxed">
-                      Grants unlimited medications, up to 250 reports, 3-month selfie retention, and full health analytics.
+                    <p className="text-xs text-slate-600 mt-3 text-center leading-relaxed">
+                      {planActionMode === "grant"
+                        ? "Grants unlimited medications, up to 250 reports, 3-month selfie retention, and full health analytics."
+                        : "Moves this patient back to Basic (Free) plan limits immediately. Existing records are preserved."}
                     </p>
                   </div>
 
-                  {upgradeError && (
+                  {planError && (
                     <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-600 flex items-center gap-2">
                       <AlertCircle className="w-4 h-4 shrink-0" />
-                      <span>{upgradeError}</span>
+                      <span>{planError}</span>
                     </div>
                   )}
 
                   <div className="flex items-center justify-end gap-2.5">
                     <Button
                       variant="secondary"
-                      onClick={() => setShowUpgradeConfirm(false)}
-                      disabled={isUpgrading}
+                      onClick={() => setPlanActionMode(null)}
+                      disabled={isUpdatingPlan}
                     >
                       Cancel
                     </Button>
                     <Button
-                      variant="primary"
-                      className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white border-0 shadow-sm font-semibold"
-                      icon={Crown}
-                      loading={isUpgrading}
-                      onClick={handleConfirmUpgrade}
+                      variant={planActionMode === "grant" ? "primary" : "danger"}
+                      className={
+                        planActionMode === "grant"
+                          ? "bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white border-0 shadow-sm font-semibold"
+                          : "font-semibold"
+                      }
+                      icon={planActionMode === "grant" ? Crown : Shield}
+                      loading={isUpdatingPlan}
+                      onClick={handleConfirmPlanChange}
                     >
-                      Confirm Upgrade
+                      {planActionMode === "grant" ? "Confirm Upgrade" : "Confirm Convert to Basic"}
                     </Button>
                   </div>
                 </motion.div>
@@ -641,12 +764,10 @@ const ActionMenu = ({
   user,
   onView,
   onEdit,
-  onResetPassword,
-  onChangeRole,
   onAssignHospital,
   onSuspend,
   onDelete,
-  onUpgradePatient,
+  onChangePlan,
   isSuperAdmin,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -661,21 +782,20 @@ const ActionMenu = ({
   }, []);
 
   const isPatient = (user?.role || "").toLowerCase() === "patient" || (user?.role || "").toLowerCase() === "user";
-  const isPremium =
-    (user?.subscription || "").toLowerCase() === "premium" ||
-    (user?.subscriptionDetails?.plan || "").toLowerCase() === "premium" ||
-    user?.subscriptionDetails?.isPremium === true;
+  const isPremium = isUserPremium(user);
+  const effectiveStatus = getNormalizedStatus(user);
 
   const menuItems = [
     { icon: Eye, label: "View", action: () => { onView(user); setIsOpen(false); }, variant: "default" },
-    ...(isPatient && !isPremium && isSuperAdmin && onUpgradePatient ? [
-      { icon: Crown, label: "Upgrade to Premium", action: () => { onUpgradePatient(user); setIsOpen(false); }, variant: "primary" }
+    ...(isPatient && !isPremium && isSuperAdmin && onChangePlan ? [
+      { icon: Crown, label: "Upgrade to Premium", action: () => { onChangePlan(user, "grant"); setIsOpen(false); }, variant: "primary" }
+    ] : []),
+    ...(isPatient && isPremium && isSuperAdmin && onChangePlan ? [
+      { icon: Shield, label: "Convert to Basic", action: () => { onChangePlan(user, "revoke"); setIsOpen(false); }, variant: "default" }
     ] : []),
     { icon: Edit2, label: "Edit", action: () => { onEdit(user); setIsOpen(false); }, variant: "default" },
-    { icon: Key, label: "Reset Password", action: () => { onResetPassword(user); setIsOpen(false); }, variant: "default" },
-    { icon: UserCog, label: "Change Role", action: () => { onChangeRole(user); setIsOpen(false); }, variant: "default" },
     { icon: Building2, label: "Assign Hospital", action: () => { onAssignHospital(user); setIsOpen(false); }, variant: "default" },
-    { icon: Ban, label: user.status === "active" ? "Suspend" : "Activate", action: () => { onSuspend(user); setIsOpen(false); }, variant: "danger" },
+    { icon: Ban, label: effectiveStatus === "active" ? "Suspend" : "Activate", action: () => { onSuspend(user); setIsOpen(false); }, variant: "danger" },
     { icon: Trash2, label: "Delete", action: () => { onDelete(user); setIsOpen(false); }, variant: "danger" },
   ];
 
@@ -811,7 +931,7 @@ const Pagination = ({ currentPage, totalPages, pageSize, onPageChange, onPageSiz
 
 const UserManagement = () => {
   const navigate = useNavigate();
-  const role = (localStorage.getItem("role") || "").toLowerCase();
+  const role = (getAuthRole() || "").toLowerCase();
   const isSuperAdmin = role === "superadmin";
 
   const [users, setUsers] = useState([]);
@@ -830,8 +950,8 @@ const UserManagement = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [upgradeModalPatient, setUpgradeModalPatient] = useState(null);
-  const [isPageUpgrading, setIsPageUpgrading] = useState(false);
+  const [planModalState, setPlanModalState] = useState(null); // { user, action: "grant" | "revoke" }
+  const [isPageUpdatingPlan, setIsPageUpdatingPlan] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [sortConfig, setSortConfig] = useState({ key: "createdAt", direction: "desc" });
@@ -878,45 +998,79 @@ const UserManagement = () => {
     fetchHospitals();
   }, []);
 
+  // Hospitals map for display & filtering
+  const hospitalsMap = useMemo(() => {
+    const map = {};
+    hospitals.forEach((h) => {
+      const id = String(h._id || h.id || "");
+      if (id) map[id] = h.name;
+    });
+    return map;
+  }, [hospitals]);
+
   // ─── Filtered & Sorted Users ─────────────────────────────────────────────
   const filteredUsers = useMemo(() => {
     let result = [...users];
 
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
+    if (searchQuery.trim()) {
+      const query = searchQuery.trim().toLowerCase();
       result = result.filter((user) => {
+        if (searchBy === "firstName") {
+          const fullName = [user.firstName, user.lastName, user.name]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase();
+          return fullName.includes(query);
+        }
         const field = user[searchBy]?.toString().toLowerCase() || "";
         return field.includes(query);
       });
     }
 
     if (roleFilter !== "all") {
-      result = result.filter((u) => u.role?.toLowerCase() === roleFilter.toLowerCase());
+      const targetRole = roleFilter.toLowerCase();
+      result = result.filter((u) => {
+        const uRole = (u.role || "").toLowerCase();
+        if (targetRole === "patient") return uRole === "patient" || uRole === "user";
+        return uRole === targetRole;
+      });
     }
 
     if (hospitalFilter !== "all") {
-      result = result.filter((u) => u.hospitalId === hospitalFilter || u.hospital?._id === hospitalFilter);
+      result = result.filter((u) => getUserHospitalIds(u).includes(String(hospitalFilter)));
     }
 
     if (statusFilter !== "all") {
-      result = result.filter((u) => u.status?.toLowerCase() === statusFilter.toLowerCase());
+      const targetStatus = statusFilter.toLowerCase();
+      result = result.filter((u) => {
+        if (targetStatus === "verified") return Boolean(u.isVerified);
+        return getNormalizedStatus(u) === targetStatus;
+      });
     }
 
     if (subscriptionFilter !== "all") {
       result = result.filter((u) => {
-        const uIsPremium =
-          (u.subscription || "").toLowerCase() === "premium" ||
-          (u.subscriptionDetails?.plan || "").toLowerCase() === "premium" ||
-          u.subscriptionDetails?.isPremium === true;
-        const uPlan = uIsPremium ? "premium" : "free";
+        const uPlan = isUserPremium(u) ? "premium" : "basic";
         return uPlan === subscriptionFilter.toLowerCase();
       });
     }
 
     // Sort
     result.sort((a, b) => {
-      const aVal = a[sortConfig.key];
-      const bVal = b[sortConfig.key];
+      let aVal = a[sortConfig.key];
+      let bVal = b[sortConfig.key];
+      if (sortConfig.key === "status") {
+        aVal = getNormalizedStatus(a);
+        bVal = getNormalizedStatus(b);
+      } else if (sortConfig.key === "subscription") {
+        aVal = isUserPremium(a) ? "premium" : "free";
+        bVal = isUserPremium(b) ? "premium" : "free";
+      } else if (sortConfig.key === "createdAt") {
+        aVal = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        bVal = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      }
+      if (aVal === undefined || aVal === null) aVal = "";
+      if (bVal === undefined || bVal === null) bVal = "";
       if (aVal < bVal) return sortConfig.direction === "asc" ? -1 : 1;
       if (aVal > bVal) return sortConfig.direction === "asc" ? 1 : -1;
       return 0;
@@ -950,7 +1104,7 @@ const UserManagement = () => {
 
   const handleResetFilters = () => {
     setSearchQuery("");
-    setSearchBy("name");
+    setSearchBy("firstName");
     setRoleFilter("all");
     setHospitalFilter("all");
     setStatusFilter("all");
@@ -993,14 +1147,6 @@ const UserManagement = () => {
 
   const handleEditUser = (user) => {
     navigate(`/users/edit/${user._id || user.id}`);
-  };
-
-  const handleResetPassword = async (user) => {
-    notify.info("Password information", "Password changes can be performed directly by the user in Settings or upon login.");
-  };
-
-  const handleChangeRole = async (user) => {
-    notify.info("Role information", "User roles are managed through their respective modules (Admins, Hospitals, Guardians).");
   };
 
   const handleAssignHospital = async (user) => {
@@ -1259,7 +1405,7 @@ const UserManagement = () => {
             onChange={(e) => { setSubscriptionFilter(e.target.value); setCurrentPage(1); }}
             options={[
               { value: "all", label: "All Subscriptions" },
-              { value: "free", label: "Free" },
+              { value: "basic", label: "Basic" },
               { value: "premium", label: "Premium" },
             ]}
             className="text-xs sm:text-sm"
@@ -1355,18 +1501,32 @@ const UserManagement = () => {
                     <td className="px-4 py-3.5 whitespace-nowrap">
                       {(() => {
                         const isPatient = (user.role || "").toLowerCase() === "patient" || (user.role || "").toLowerCase() === "user";
-                        const isPremium =
-                          (user.subscription || "").toLowerCase() === "premium" ||
-                          (user.subscriptionDetails?.plan || "").toLowerCase() === "premium" ||
-                          user.subscriptionDetails?.isPremium === true;
+                        const isPremium = isUserPremium(user);
 
                         if (isPatient) {
                           if (isPremium) {
                             return (
-                              <Badge variant="gold" className="gap-1 font-medium">
-                                <Crown className="w-3.5 h-3.5 text-amber-600 inline mr-0.5" />
-                                Premium
-                              </Badge>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (isSuperAdmin) {
+                                    setPlanModalState({ user, action: "revoke" });
+                                  } else {
+                                    handleViewUser(user);
+                                  }
+                                }}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border border-amber-200 bg-amber-50 hover:bg-amber-100 transition-all cursor-pointer group/sub"
+                                title={isSuperAdmin ? "Click to convert patient back to Basic (Free)" : "Premium Plan"}
+                              >
+                                <Crown className="w-3.5 h-3.5 text-amber-600" />
+                                <span className="text-amber-800 font-semibold">Premium</span>
+                                {isSuperAdmin && (
+                                  <span className="text-[10px] bg-white text-slate-600 border border-amber-200 rounded px-1.5 py-0.5 ml-0.5 group-hover/sub:text-red-600 group-hover/sub:border-red-200">
+                                    To Basic
+                                  </span>
+                                )}
+                              </button>
                             );
                           }
                           return (
@@ -1375,15 +1535,15 @@ const UserManagement = () => {
                               onClick={(e) => {
                                 e.stopPropagation();
                                 if (isSuperAdmin) {
-                                  setUpgradeModalPatient(user);
+                                  setPlanModalState({ user, action: "grant" });
                                 } else {
                                   handleViewUser(user);
                                 }
                               }}
                               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border border-blue-200 bg-blue-50/70 hover:bg-blue-100 hover:border-blue-300 transition-all cursor-pointer group/sub"
-                              title={isSuperAdmin ? "Click to upgrade patient to Premium" : "Free Plan"}
+                              title={isSuperAdmin ? "Click to upgrade patient to Premium" : "Basic Plan"}
                             >
-                              <span className="capitalize font-medium text-slate-700">Free</span>
+                              <span className="capitalize font-medium text-slate-700">Basic</span>
                               {isSuperAdmin && (
                                 <span className="text-[10px] bg-blue-600 text-white rounded px-1.5 py-0.5 ml-0.5 group-hover/sub:bg-blue-700 flex items-center gap-0.5">
                                   <Crown className="w-2.5 h-2.5" />
@@ -1394,19 +1554,22 @@ const UserManagement = () => {
                           );
                         }
                         return (
-                          <Badge variant={isPremium ? "gold" : "gray"}>
-                            {isPremium ? "Premium" : "Free"}
-                          </Badge>
+                          <span className="text-xs text-slate-400 font-medium">—</span>
                         );
                       })()}
                     </td>
                     <td className="px-4 py-3.5 whitespace-nowrap">
-                      <Badge variant={getStatusVariant(user.status)}>
-                        <span className="flex items-center gap-1">
-                          {getStatusIcon(user.status)}
-                          {user.accountStatus}
-                        </span>
-                      </Badge>
+                      {(() => {
+                        const effectiveStatus = getNormalizedStatus(user);
+                        return (
+                          <Badge variant={getStatusVariant(effectiveStatus)} className="capitalize">
+                            <span className="flex items-center gap-1">
+                              {getStatusIcon(effectiveStatus)}
+                              {effectiveStatus}
+                            </span>
+                          </Badge>
+                        );
+                      })()}
                     </td>
                     <td className="px-4 py-3.5 whitespace-nowrap">
                       <span className="text-sm text-slate-500">
@@ -1419,12 +1582,10 @@ const UserManagement = () => {
                           user={user}
                           onView={handleViewUser}
                           onEdit={handleEditUser}
-                          onResetPassword={handleResetPassword}
-                          onChangeRole={handleChangeRole}
                           onAssignHospital={handleAssignHospital}
                           onSuspend={handleSuspend}
                           onDelete={handleDelete}
-                          onUpgradePatient={(u) => setUpgradeModalPatient(u)}
+                          onChangePlan={(u, action) => setPlanModalState({ user: u, action })}
                           isSuperAdmin={isSuperAdmin}
                         />
                       </div>
@@ -1455,21 +1616,20 @@ const UserManagement = () => {
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         onEdit={handleEditUser}
-        onResetPassword={handleResetPassword}
         onDeactivate={handleSuspend}
         onDelete={handleDelete}
         onAssignHospital={handleAssignHospital}
-        onAssignGuardian={() => {}}
         onUserUpdated={handleUserUpdated}
         isSuperAdmin={isSuperAdmin}
+        hospitalsMap={hospitalsMap}
       />
 
-      {/* ─── Upgrade Patient to Premium Modal (from Table / ActionMenu) ─── */}
+      {/* ─── Upgrade to Premium / Convert to Basic Modal (from Table / ActionMenu) ─── */}
       <AnimatePresence>
-        {upgradeModalPatient && (
+        {planModalState && (
           <div
             className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-            onClick={() => !isPageUpgrading && setUpgradeModalPatient(null)}
+            onClick={() => !isPageUpdatingPlan && setPlanModalState(null)}
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
@@ -1479,131 +1639,185 @@ const UserManagement = () => {
               className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl relative border border-slate-100"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                    <Crown className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-slate-900">Upgrade to Premium</h3>
-                    <p className="text-xs text-slate-500">Confirm subscription upgrade for this patient</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => !isPageUpgrading && setUpgradeModalPatient(null)}
-                  className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+              {(() => {
+                const targetUser = planModalState.user;
+                const isGrant = planModalState.action === "grant";
+                const targetName =
+                  targetUser.name ||
+                  [targetUser.firstName, targetUser.lastName].filter(Boolean).join(" ") ||
+                  "Patient";
 
-              {/* Patient Details Summary */}
-              <div className="bg-slate-50 rounded-xl p-4 mb-4 space-y-2 border border-slate-200/60 text-sm">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-500 text-xs">Patient</span>
-                  <span className="font-semibold text-slate-800">
-                    {upgradeModalPatient.name || [upgradeModalPatient.firstName, upgradeModalPatient.lastName].filter(Boolean).join(" ") || "Patient"}
-                  </span>
-                </div>
-                {upgradeModalPatient.phone && (
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-500 text-xs">Phone</span>
-                    <span className="text-slate-700 font-mono text-xs">{upgradeModalPatient.phone}</span>
-                  </div>
-                )}
-                {upgradeModalPatient.email && (
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-500 text-xs">Email</span>
-                    <span className="text-slate-700 text-xs">{upgradeModalPatient.email}</span>
-                  </div>
-                )}
-                <div className="flex justify-between items-center pt-2 border-t border-slate-200/60">
-                  <span className="text-slate-500 text-xs">Patient ID</span>
-                  <span className="text-slate-500 font-mono text-[11px] truncate max-w-[200px]">
-                    {upgradeModalPatient._id || upgradeModalPatient.id}
-                  </span>
-                </div>
-              </div>
+                return (
+                  <>
+                    <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                          isGrant ? "bg-amber-50 text-amber-600" : "bg-slate-100 text-slate-700"
+                        }`}>
+                          {isGrant ? <Crown className="w-5 h-5" /> : <Shield className="w-5 h-5" />}
+                        </div>
+                        <div>
+                          <h3 className="text-lg font-bold text-slate-900">
+                            {isGrant ? "Upgrade to Premium" : "Convert to Basic (Free)"}
+                          </h3>
+                          <p className="text-xs text-slate-500">
+                            {isGrant
+                              ? "Confirm subscription upgrade for this patient"
+                              : "Confirm downgrading this patient back to Basic (Free)"}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => !isPageUpdatingPlan && setPlanModalState(null)}
+                        className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100 transition-colors"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
 
-              {/* Plan Transition */}
-              <div className="bg-amber-50/50 border border-amber-200/70 rounded-xl p-3.5 mb-5">
-                <div className="flex items-center justify-between">
-                  <div className="text-center flex-1">
-                    <p className="text-[11px] text-slate-500 uppercase font-semibold">Current Plan</p>
-                    <Badge variant="gray" className="mt-1">Free</Badge>
-                  </div>
-                  <div className="px-3 text-amber-500 font-bold text-lg">&rarr;</div>
-                  <div className="text-center flex-1">
-                    <p className="text-[11px] text-amber-800 uppercase font-semibold">Upgraded Plan</p>
-                    <Badge variant="gold" className="mt-1">
-                      <Crown className="w-3 h-3 text-amber-600 inline mr-0.5" />
-                      Premium
-                    </Badge>
-                  </div>
-                </div>
-                <p className="text-xs text-amber-900/80 mt-3 text-center leading-relaxed">
-                  Grants unlimited medications, up to 250 reports, 3-month selfie retention, and full health analytics.
-                </p>
-              </div>
+                    {/* Patient Details Summary */}
+                    <div className="bg-slate-50 rounded-xl p-4 mb-4 space-y-2 border border-slate-200/60 text-sm">
+                      <div className="flex justify-between items-center">
+                        <span className="text-slate-500 text-xs">Patient</span>
+                        <span className="font-semibold text-slate-800">{targetName}</span>
+                      </div>
+                      {targetUser.phone && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-slate-500 text-xs">Phone</span>
+                          <span className="text-slate-700 font-mono text-xs">{targetUser.phone}</span>
+                        </div>
+                      )}
+                      {targetUser.email && (
+                        <div className="flex justify-between items-center">
+                          <span className="text-slate-500 text-xs">Email</span>
+                          <span className="text-slate-700 text-xs">{targetUser.email}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between items-center pt-2 border-t border-slate-200/60">
+                        <span className="text-slate-500 text-xs">Patient ID</span>
+                        <span className="text-slate-500 font-mono text-[11px] truncate max-w-[200px]">
+                          {targetUser._id || targetUser.id}
+                        </span>
+                      </div>
+                    </div>
 
-              <div className="flex items-center justify-end gap-2.5">
-                <Button
-                  variant="secondary"
-                  onClick={() => setUpgradeModalPatient(null)}
-                  disabled={isPageUpgrading}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="primary"
-                  className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white border-0 shadow-sm font-semibold"
-                  icon={Crown}
-                  loading={isPageUpgrading}
-                  onClick={async () => {
-                    try {
-                      setIsPageUpgrading(true);
-                      const patientId = upgradeModalPatient._id || upgradeModalPatient.id;
-                      const res = await api.post("/subscription/admin-grant", {
-                        patientId,
-                        action: "grant",
-                        durationDays: 365,
-                      });
-                      if (res.data?.success) {
-                        notify.success(
-                          "Subscription upgraded",
-                          `Upgraded ${upgradeModalPatient.firstName || upgradeModalPatient.name || "patient"} to Premium successfully!`
-                        );
-                        const updatedPatient = {
-                          ...upgradeModalPatient,
-                          subscription: "premium",
-                          subscriptionDetails: {
-                            ...(upgradeModalPatient.subscriptionDetails || {}),
-                            plan: "premium",
-                            status: "active",
-                            isPremium: true,
-                            subscriptionStart: res.data.patient?.subscriptionDetails?.subscriptionStart || new Date().toISOString(),
-                            subscriptionEnd: res.data.patient?.subscriptionDetails?.subscriptionEnd,
-                            grantType: "admin_grant",
-                            durationDays: 365,
-                          },
-                        };
-                        handleUserUpdated(updatedPatient);
-                        setUpgradeModalPatient(null);
-                      } else {
-                        notify.error("Upgrade failed", res.data?.message || "Failed to upgrade subscription");
-                      }
-                    } catch (err) {
-                      const { title, description } = normalizeApiError(err, "Unable to upgrade subscription");
-                      notify.error(title, description);
-                    } finally {
-                      setIsPageUpgrading(false);
-                    }
-                  }}
-                >
-                  Confirm Upgrade
-                </Button>
-              </div>
+                    {/* Plan Transition */}
+                    <div className={`rounded-xl p-3.5 mb-5 border ${
+                      isGrant
+                        ? "bg-amber-50/50 border-amber-200/70"
+                        : "bg-slate-50 border-slate-200"
+                    }`}>
+                      <div className="flex items-center justify-between">
+                        <div className="text-center flex-1">
+                          <p className="text-[11px] text-slate-500 uppercase font-semibold">Current Plan</p>
+                          {isGrant ? (
+                            <Badge variant="gray" className="mt-1">Basic</Badge>
+                          ) : (
+                            <Badge variant="gold" className="mt-1">
+                              <Crown className="w-3 h-3 text-amber-600 inline mr-0.5" />
+                              Premium
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="px-3 text-amber-500 font-bold text-lg">&rarr;</div>
+                        <div className="text-center flex-1">
+                          <p className="text-[11px] text-slate-700 uppercase font-semibold">New Plan</p>
+                          {isGrant ? (
+                            <Badge variant="gold" className="mt-1">
+                              <Crown className="w-3 h-3 text-amber-600 inline mr-0.5" />
+                              Premium
+                            </Badge>
+                          ) : (
+                            <Badge variant="gray" className="mt-1">Basic</Badge>
+                          )}
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-600 mt-3 text-center leading-relaxed">
+                        {isGrant
+                          ? "Grants unlimited medications, up to 250 reports, 3-month selfie retention, and full health analytics."
+                          : "Moves this patient back to Basic (Free) plan limits immediately. Existing records are preserved."}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2.5">
+                      <Button
+                        variant="secondary"
+                        onClick={() => setPlanModalState(null)}
+                        disabled={isPageUpdatingPlan}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        variant={isGrant ? "primary" : "danger"}
+                        className={
+                          isGrant
+                            ? "bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white border-0 shadow-sm font-semibold"
+                            : "font-semibold"
+                        }
+                        icon={isGrant ? Crown : Shield}
+                        loading={isPageUpdatingPlan}
+                        onClick={async () => {
+                          try {
+                            setIsPageUpdatingPlan(true);
+                            const patientId = targetUser._id || targetUser.id;
+                            const res = await api.post("/subscription/admin-grant", {
+                              patientId,
+                              action: isGrant ? "grant" : "revoke",
+                              ...(isGrant ? { durationDays: 365 } : {}),
+                            });
+                            if (res.data?.success) {
+                              notify.success(
+                                isGrant ? "Subscription upgraded" : "Converted to Basic",
+                                isGrant
+                                  ? `Upgraded ${targetName} to Premium successfully!`
+                                  : `Converted ${targetName} back to Basic (Free) plan.`
+                              );
+                              const updatedPatient = isGrant
+                                ? {
+                                    ...targetUser,
+                                    subscription: "premium",
+                                    subscriptionDetails: {
+                                      ...(targetUser.subscriptionDetails || {}),
+                                      plan: "premium",
+                                      status: "active",
+                                      isPremium: true,
+                                      subscriptionStart: res.data.patient?.subscriptionDetails?.subscriptionStart || new Date().toISOString(),
+                                      subscriptionEnd: res.data.patient?.subscriptionDetails?.subscriptionEnd,
+                                      grantType: "admin_grant",
+                                      durationDays: 365,
+                                    },
+                                  }
+                                : {
+                                    ...targetUser,
+                                    subscription: "free",
+                                    subscriptionDetails: {
+                                      ...(targetUser.subscriptionDetails || {}),
+                                      plan: "free",
+                                      status: "active",
+                                      isPremium: false,
+                                      grantType: "admin_revoked",
+                                    },
+                                  };
+                              handleUserUpdated(updatedPatient);
+                              setPlanModalState(null);
+                            } else {
+                              notify.error("Update failed", res.data?.message || "Failed to update subscription");
+                            }
+                          } catch (err) {
+                            const { title, description } = normalizeApiError(err, "Unable to update subscription");
+                            notify.error(title, description);
+                          } finally {
+                            setIsPageUpdatingPlan(false);
+                          }
+                        }}
+                      >
+                        {isGrant ? "Confirm Upgrade" : "Confirm Convert to Basic"}
+                      </Button>
+                    </div>
+                  </>
+                );
+              })()}
             </motion.div>
           </div>
         )}

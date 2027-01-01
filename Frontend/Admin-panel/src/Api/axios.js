@@ -1,5 +1,6 @@
 import axios from "axios";
 import config from "../config";
+import { getAuthToken, clearAuthSession } from "../Utils/authStorage";
 
 console.log(
   "API BASE URL:",
@@ -16,8 +17,7 @@ api.interceptors.request.use((req) => {
     req.baseURL + req.url
   );
 
-  const token =
-    localStorage.getItem("token");
+  const token = getAuthToken();
 
   if (token) {
     req.headers.Authorization = `Bearer ${token}`;
@@ -30,10 +30,8 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
-      console.warn("Session expired or unauthorized (401). Clearing stored auth tokens.");
-      localStorage.removeItem("token");
-      localStorage.removeItem("role");
-      localStorage.removeItem("user");
+      console.warn("Session expired or unauthorized (401). Clearing current portal auth token.");
+      clearAuthSession();
 
       const currentPath = window.location.pathname;
       if (!currentPath.includes("/login")) {

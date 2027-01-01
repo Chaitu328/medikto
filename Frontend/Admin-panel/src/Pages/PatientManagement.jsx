@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { getAuthRole } from "../Utils/authStorage";
 import {
   Plus,
   ChevronLeft,
@@ -54,6 +55,9 @@ export default function Patients() {
   // HOSPITAL LINK MODAL STATE
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [hospitalLinkModalOpen, setHospitalLinkModalOpen] = useState(false);
+  const [hospitals, setHospitals] = useState([]);
+  const [selectedHospitalId, setSelectedHospitalId] = useState("");
+  const [replaceHospitalMode, setReplaceHospitalMode] = useState(false);
   const [otpPhone, setOtpPhone] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [otpLoading, setOtpLoading] = useState(false);
@@ -61,14 +65,31 @@ export default function Patients() {
   const [otpSuccess, setOtpSuccess] = useState(false);
   const [otpError, setOtpError] = useState("");
 
-  const role = (localStorage.getItem("role") || "").toLowerCase();
+  const role = (getAuthRole() || "").toLowerCase();
   const isGuardian = role === "guardian";
   const isAdmin = role === "admin";
   const isSuperAdmin = role === "superadmin";
 
   useEffect(() => {
     fetchPatients();
+    if (isSuperAdmin) {
+      fetchHospitals();
+    }
   }, []);
+
+  const fetchHospitals = async () => {
+    try {
+      const response = await api.get("/hospitals");
+      const list = Array.isArray(response?.data?.hospitals)
+        ? response.data.hospitals
+        : Array.isArray(response?.data)
+        ? response.data
+        : [];
+      setHospitals(list);
+    } catch (err) {
+      console.log("FETCH HOSPITALS ERROR:", err);
+    }
+  };
 
   // FETCH PATIENTS
   const fetchPatients = async () => {
@@ -90,6 +111,21 @@ export default function Patients() {
     }
   };
 
+  const formatPhone10 = (rawPhone) => {
+    if (!rawPhone) return "N/A";
+    const digits = String(rawPhone).replace(/\D/g, "");
+    if (digits.length > 10) return digits.slice(-10);
+    return digits || "N/A";
+  };
+
+  const getNormalizedPlan = (patient) => {
+    const isPrem =
+      (patient?.subscription || "").toLowerCase() === "premium" ||
+      (patient?.subscriptionDetails?.plan || "").toLowerCase() === "premium" ||
+      patient?.subscriptionDetails?.isPremium === true;
+    return isPrem ? "premium" : "basic";
+  };
+
   const getComplianceStatus = (patient) => {
     const adherence = Number(patient?.adherence) || 0;
     if (adherence >= 80) return "High";
@@ -100,22 +136,23 @@ export default function Patients() {
   // FILTERED PATIENTS
   const filteredPatients = useMemo(() => {
     return patients.filter((patient) => {
-      if (patient.role !== "patient") return false;
+      if (patient.role !== "patient" && patient.role !== "user") return false;
 
       // SEARCH
-      const q = search.toLowerCase();
+      const q = search.trim().toLowerCase();
       const matchesSearch =
+        !q ||
         (patient?.firstName || "").toLowerCase().includes(q) ||
         (patient?.name || "").toLowerCase().includes(q) ||
         (patient?.email || "").toLowerCase().includes(q) ||
         (patient?.phone || "").toLowerCase().includes(q) ||
-        (patient?._id || "").toLowerCase().includes(q);
+        formatPhone10(patient?.phone).includes(q);
 
-      // SUBSCRIPTION
-      const plan = (patient?.subscription || "free").toLowerCase();
+      // SUBSCRIPTION (2 tiers: basic & premium)
+      const normalizedPlan = getNormalizedPlan(patient);
       const selectedPlan = subscriptionFilter.toLowerCase();
       const matchesSubscription =
-        subscriptionFilter === "All" || plan === selectedPlan;
+        subscriptionFilter === "All" || normalizedPlan === selectedPlan;
 
       // COMPLIANCE
       const compliance = getComplianceStatus(patient);
@@ -155,8 +192,24 @@ export default function Patients() {
       : 0;
 
   // HOSPITAL LINK MODAL HANDLERS
-  const openHospitalLinkModal = (patient) => {
+  const openHospitalLinkModal = (patient, replaceMode = false) => {
     setSelectedPatient(patient);
+    setReplaceHospitalMode(Boolean(replaceMode));
+    const currentHospId =
+      patient?.hospitals?.[0]?._id ||
+      patient?.hospitals?.[0] ||
+      patient?.hospital?._id ||
+      patient?.hospital ||
+      "";
+    if (isSuperAdmin) {
+      const defaultHosp =
+        replaceMode && hospitals.length > 1
+          ? hospitals.find((h) => (h._id || h.id) !== currentHospId) || hospitals[0]
+          : hospitals[0];
+      setSelectedHospitalId(defaultHosp ? defaultHosp._id || defaultHosp.id : "");
+    } else {
+      setSelectedHospitalId("");
+    }
     setOtpPhone(patient?.phone || "");
     setOtpCode("");
     setOtpSent(false);
@@ -168,6 +221,8 @@ export default function Patients() {
   const closeHospitalLinkModal = () => {
     setHospitalLinkModalOpen(false);
     setSelectedPatient(null);
+    setSelectedHospitalId("");
+    setReplaceHospitalMode(false);
     setOtpPhone("");
     setOtpCode("");
     setOtpSent(false);
@@ -180,15 +235,22 @@ export default function Patients() {
       setOtpError("Phone number is required");
       return;
     }
+    if (isSuperAdmin && !selectedHospitalId) {
+      setOtpError("Please select a hospital from the dropdown");
+      return;
+    }
     try {
       setOtpLoading(true);
       setOtpError("");
-      const response = await api.post("/hospitals/send-link-otp", {
-        phone: otpPhone,
-      });
+      const payload = { phone: otpPhone };
+      if (isSuperAdmin) {
+        payload.hospitalId = selectedHospitalId;
+        payload.replaceExisting = replaceHospitalMode;
+      }
+      const response = await api.post("/hospitals/send-link-otp", payload);
       if (response.data.success) {
         setOtpSent(true);
-        notify.success("OTP Sent", "Verification code dispatched to patient.");
+        notify.success("OTP Sent", response.data.message || "Verification code dispatched to patient.");
       } else {
         const msg = response.data.message || "Failed to dispatch verification code.";
         setOtpError(msg);
@@ -208,16 +270,25 @@ export default function Patients() {
       setOtpError("Please enter the 6-digit authorization code");
       return;
     }
+    if (isSuperAdmin && !selectedHospitalId) {
+      setOtpError("Please select a hospital from the dropdown");
+      return;
+    }
     try {
       setOtpLoading(true);
       setOtpError("");
-      const response = await api.post("/hospitals/verify-link", {
-        phone: otpPhone,
-        otp: otpCode,
-      });
+      const payload = { phone: otpPhone, otp: otpCode };
+      if (isSuperAdmin) {
+        payload.hospitalId = selectedHospitalId;
+        payload.replaceExisting = replaceHospitalMode;
+      }
+      const response = await api.post("/hospitals/verify-link", payload);
       if (response.data.success) {
         setOtpSuccess(true);
-        notify.success("Patient connected", "Hospital linkage successfully authorized.");
+        notify.success(
+          replaceHospitalMode ? "Hospital changed" : "Patient connected",
+          response.data.message || "Hospital linkage successfully authorized."
+        );
         fetchPatients();
         setTimeout(() => {
           closeHospitalLinkModal();
@@ -397,7 +468,7 @@ export default function Patients() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, phone, email, or Patient ID..."
+            placeholder="Search by name, phone, or email..."
             className="w-full h-11 rounded-xl border border-slate-200 bg-slate-50/60 pl-11 pr-10 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 transition-all font-medium"
           />
           {search && (
@@ -420,7 +491,6 @@ export default function Patients() {
             <option value="All">Subscription: All</option>
             <option value="premium">Premium</option>
             <option value="basic">Basic</option>
-            <option value="free">Free</option>
           </select>
           <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
         </div>
@@ -459,12 +529,10 @@ export default function Patients() {
       {/* ── PATIENTS TABLE ──────────────────────────────────────────── */}
       <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden w-full max-w-full">
         <div className="overflow-x-auto w-full">
-          <table className="w-full text-left border-collapse min-w-[1050px]">
+          <table className="w-full text-left border-collapse min-w-[860px]">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <th className="py-4 px-5">Patient</th>
-                <th className="py-4 px-3">Patient ID</th>
-                <th className="py-4 px-3">Demographics</th>
                 <th className="py-4 px-3">Contact</th>
                 <th className="py-4 px-3">Plan</th>
                 <th className="py-4 px-3">Adherence</th>
@@ -477,9 +545,9 @@ export default function Patients() {
               {paginatedPatients.length > 0 ? (
                 paginatedPatients.map((patient, index) => {
                   const patientName = patient?.firstName || patient?.name || "Patient";
-                  const phone = patient?.phone || "N/A";
+                  const displayPhone = formatPhone10(patient?.phone);
                   const email = patient?.email || "";
-                  const subPlan = (patient?.subscription || "free").toLowerCase();
+                  const subPlan = getNormalizedPlan(patient);
                   const compliance = getComplianceStatus(patient);
                   const isLinked = Array.isArray(patient?.hospitals) && patient.hospitals.length > 0;
                   const adherenceValue = Number(patient?.adherence) || 0;
@@ -496,7 +564,7 @@ export default function Patients() {
                           <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-bold text-sm flex items-center justify-center flex-shrink-0 shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
                             {getInitials(patient)}
                           </div>
-                          <div className="min-w-0 max-w-[170px]">
+                          <div className="min-w-0 max-w-[180px]">
                             <h3 className="font-bold text-slate-900 text-sm group-hover:text-blue-600 transition-colors truncate">
                               {patientName}
                             </h3>
@@ -507,45 +575,25 @@ export default function Patients() {
                         </div>
                       </td>
 
-                      {/* Monospace ID */}
+                      {/* Contact (10-digit mobile number) */}
                       <td className="py-4 px-3">
-                        <span className="font-mono text-xs font-semibold px-2 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
-                          #{patient?._id?.slice(-6).toUpperCase() || "N/A"}
-                        </span>
-                      </td>
-
-                      {/* Demographics */}
-                      <td className="py-4 px-3">
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/60 text-xs font-semibold text-slate-700">
-                          <span>{patient?.age ? `${patient.age} yrs` : "Age N/A"}</span>
-                          <span className="text-slate-300">•</span>
-                          <span className="uppercase text-[11px] text-slate-500">
-                            {patient?.gender || "Unknown"}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Contact */}
-                      <td className="py-4 px-3">
-                        <div className="text-xs font-medium text-slate-700 flex items-center gap-1.5 whitespace-nowrap">
+                        <div className="text-xs font-medium text-slate-700 flex items-center gap-1.5 whitespace-nowrap font-mono">
                           <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span>{phone}</span>
+                          <span>{displayPhone}</span>
                         </div>
                       </td>
 
-                      {/* Subscription */}
+                      {/* Subscription (Basic / Premium) */}
                       <td className="py-4 px-3">
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${
                             subPlan === "premium"
                               ? "bg-gradient-to-r from-amber-50 to-amber-100 text-amber-800 border border-amber-300/60 shadow-xs"
-                              : subPlan === "basic"
-                              ? "bg-blue-50 text-blue-700 border border-blue-200"
-                              : "bg-slate-100 text-slate-600 border border-slate-200"
+                              : "bg-blue-50 text-blue-700 border border-blue-200"
                           }`}
                         >
                           {subPlan === "premium" && <Crown className="w-3 h-3 text-amber-600 shrink-0" />}
-                          {patient?.subscription || "Free"}
+                          {subPlan === "premium" ? "Premium" : "Basic"}
                         </span>
                       </td>
 
@@ -638,10 +686,19 @@ export default function Patients() {
 
                           {!isGuardian && !isLinked && (
                             <button
-                              onClick={() => openHospitalLinkModal(patient)}
+                              onClick={() => openHospitalLinkModal(patient, false)}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-all shadow-sm"
                             >
                               Connect
+                            </button>
+                          )}
+
+                          {isSuperAdmin && isLinked && (
+                            <button
+                              onClick={() => openHospitalLinkModal(patient, true)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition-all shadow-xs"
+                            >
+                              Change Hospital
                             </button>
                           )}
                         </div>
@@ -652,7 +709,7 @@ export default function Patients() {
               ) : (
                 /* Empty State */
                 <tr>
-                  <td colSpan={9} className="py-16 text-center">
+                  <td colSpan={7} className="py-16 text-center">
                     <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">
                       <Search className="w-8 h-8 text-slate-400" />
                     </div>
@@ -921,7 +978,7 @@ export default function Patients() {
             <div className="px-7 pt-7 pb-5">
               <div className="flex items-center justify-between mb-1.5">
                 <h2 className="text-lg font-bold text-slate-900">
-                  Connect Patient with Clinic
+                  {replaceHospitalMode ? "Change Patient Hospital" : "Connect Patient with Clinic"}
                 </h2>
                 <button
                   onClick={closeHospitalLinkModal}
@@ -931,7 +988,9 @@ export default function Patients() {
                 </button>
               </div>
               <p className="text-xs text-slate-500">
-                Initiate clinical link via direct OTP authorization.
+                {replaceHospitalMode
+                  ? "Select a new hospital. A 6-digit OTP will be sent directly to the patient's Medikto app to authorize reassignment."
+                  : "A 6-digit OTP will be sent directly to the patient's Medikto app to authorize hospital linking."}
               </p>
             </div>
 
@@ -945,6 +1004,21 @@ export default function Patients() {
                     {selectedPatient?.firstName || selectedPatient?.name || "Patient"}
                   </h3>
                   <p className="text-xs text-slate-500 truncate">{selectedPatient?.phone || "No phone"}</p>
+                  {replaceHospitalMode && (() => {
+                    const currentIds = [
+                      ...(Array.isArray(selectedPatient?.hospitals) ? selectedPatient.hospitals : []),
+                      ...(selectedPatient?.hospital ? [selectedPatient.hospital] : []),
+                    ].map((id) => String(typeof id === "object" ? id?._id || id?.id : id));
+                    const currentNames = hospitals
+                      .filter((h) => currentIds.includes(String(h._id || h.id)))
+                      .map((h) => h.name);
+                    if (currentNames.length === 0) return null;
+                    return (
+                      <p className="text-[11px] text-amber-700 font-semibold mt-1 truncate">
+                        Current Hospital: {currentNames.join(", ")}
+                      </p>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
@@ -956,14 +1030,45 @@ export default function Patients() {
                     <CheckCircle2 className="w-8 h-8" />
                   </div>
                   <h3 className="text-base font-bold text-slate-900 mb-1">
-                    Connection Authorized
+                    {replaceHospitalMode ? "Hospital Updated" : "Connection Authorized"}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    The patient is now connected to your clinic.
+                    {replaceHospitalMode
+                      ? "The patient has been reassigned to the selected hospital."
+                      : "The patient is now connected to the selected clinic."}
                   </p>
                 </div>
               ) : (
                 <div className="space-y-4">
+                  {isSuperAdmin && (
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        {replaceHospitalMode ? "Select New Hospital" : "Select Hospital"}
+                      </label>
+                      <select
+                        value={selectedHospitalId}
+                        onChange={(e) => setSelectedHospitalId(e.target.value)}
+                        disabled={otpSent || otpLoading}
+                        className="w-full h-11 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 disabled:bg-slate-50 disabled:text-slate-500"
+                      >
+                        <option value="">-- Choose a hospital --</option>
+                        {hospitals.map((h) => {
+                          const hId = String(h._id || h.id);
+                          const currentIds = [
+                            ...(Array.isArray(selectedPatient?.hospitals) ? selectedPatient.hospitals : []),
+                            ...(selectedPatient?.hospital ? [selectedPatient.hospital] : []),
+                          ].map((id) => String(typeof id === "object" ? id?._id || id?.id : id));
+                          const isCurrent = replaceHospitalMode && currentIds.includes(hId);
+                          return (
+                            <option key={hId} value={hId} disabled={isCurrent}>
+                              {h.name}{h.address ? ` — ${h.address}` : ""}{isCurrent ? " (Current)" : ""}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  )}
+
                   <div>
                     <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
                       Patient Phone
@@ -979,15 +1084,15 @@ export default function Patients() {
                   {!otpSent ? (
                     <button
                       onClick={sendLinkOTP}
-                      disabled={otpLoading}
+                      disabled={otpLoading || (isSuperAdmin && !selectedHospitalId)}
                       className="w-full h-11 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-60 shadow-sm"
                     >
-                      {otpLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Send Authorization Code"}
+                      {otpLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Send OTP to Patient"}
                     </button>
                   ) : (
                     <div className="space-y-3">
                       <div className="p-3 rounded-xl bg-blue-50 border border-blue-100 text-blue-900 text-xs">
-                        A 6-digit verification code was sent to the patient&apos;s device.
+                        A 6-digit verification code was sent directly to the <strong>patient&apos;s Medikto app</strong> (push &amp; in-app notifications) — not to the hospital. Ask the patient for the code to complete verification.
                       </div>
                       <div>
                         <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
@@ -1008,7 +1113,13 @@ export default function Patients() {
                         disabled={otpLoading || otpCode.length < 4}
                         className="w-full h-11 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-60 shadow-sm"
                       >
-                        {otpLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Authorize & Link"}
+                        {otpLoading ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : replaceHospitalMode ? (
+                          "Authorize & Change Hospital"
+                        ) : (
+                          "Authorize & Link"
+                        )}
                       </button>
                     </div>
                   )}

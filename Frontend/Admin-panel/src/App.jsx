@@ -4,8 +4,17 @@ import {
   Route,
   Navigate,
   useNavigate,
+  useLocation,
 } from "react-router-dom";
 import { useEffect } from "react";
+import {
+  decodeJwtPayload,
+  getAuthToken,
+  setAuthSession,
+  clearAuthSession,
+  getPreferredActivePortal,
+  getPortalFromPath,
+} from "./Utils/authStorage";
 
 import Layout from "./Layout";
 
@@ -43,23 +52,44 @@ import GuardianChangePassword from "./Pages/Guardian/GuardianChangePassword";
 import "./App.css";
 import ToastContainer from "./Components/Notification/ToastContainer";
 
-const decodeJwtPayload = (jwtToken) => {
-  try {
-    const parts = (jwtToken || "").split(".");
-    if (parts.length !== 3) return null;
-    const base64Url = parts[1];
-    const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-    const jsonPayload = decodeURIComponent(
-      atob(base64)
-        .split("")
-        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-        .join("")
-    );
-    return JSON.parse(jsonPayload);
-  } catch (e) {
-    return null;
-  }
+const PORTAL_BRANDING = {
+  superadmin: {
+    title: "Super Admin | Medikto",
+    favicon: "/favicon-superadmin.svg",
+  },
+  admin: {
+    title: "Hospital Admin | Medikto",
+    favicon: "/favicon-admin.svg",
+  },
+  guardian: {
+    title: "Guardian Portal | Medikto",
+    favicon: "/favicon-guardian.svg",
+  },
 };
+
+function PortalBranding() {
+  const location = useLocation();
+
+  useEffect(() => {
+    const portal = getPortalFromPath(location.pathname) || "admin";
+    const branding = PORTAL_BRANDING[portal] || PORTAL_BRANDING.admin;
+
+    document.title = branding.title;
+
+    let link = document.querySelector("link[rel='icon']");
+    if (!link) {
+      link = document.createElement("link");
+      link.setAttribute("rel", "icon");
+      document.head.appendChild(link);
+    }
+    link.setAttribute("type", "image/svg+xml");
+    if (link.getAttribute("href") !== branding.favicon) {
+      link.setAttribute("href", branding.favicon);
+    }
+  }, [location.pathname]);
+
+  return null;
+}
 
 function GoogleCallback() {
   const navigate = useNavigate();
@@ -72,8 +102,15 @@ function GoogleCallback() {
       window.history.replaceState({}, document.title, window.location.pathname);
       const payload = decodeJwtPayload(token);
       if (payload && payload.role === "superadmin") {
-        localStorage.setItem("token", token);
-        localStorage.setItem("role", "superadmin");
+        setAuthSession("superadmin", {
+          token,
+          role: "superadmin",
+          user: {
+            role: "superadmin",
+            name: payload.name || "Super Administrator",
+            email: payload.email || "",
+          },
+        });
         navigate("/superadmin/dashboard", { replace: true });
       } else {
         navigate("/superadmin/login?error=unauthorized", { replace: true });
@@ -86,7 +123,7 @@ function GoogleCallback() {
 
 // ================= ROLE-BASED ROUTE GUARDS =================
 function SuperAdminProtectedRoute({ children }) {
-  const token = localStorage.getItem("token");
+  const token = getAuthToken("superadmin");
 
   if (!token) {
     return <Navigate to="/superadmin/login" replace />;
@@ -95,9 +132,7 @@ function SuperAdminProtectedRoute({ children }) {
   const payload = decodeJwtPayload(token);
   // Strictly enforce that the cryptographically signed JWT role is superadmin!
   if (!payload || payload.role !== "superadmin") {
-    localStorage.removeItem("token");
-    localStorage.removeItem("role");
-    localStorage.removeItem("user");
+    clearAuthSession("superadmin");
     return <Navigate to="/superadmin/login?error=unauthorized" replace />;
   }
 
@@ -105,27 +140,15 @@ function SuperAdminProtectedRoute({ children }) {
 }
 
 function HospitalAdminProtectedRoute({ children }) {
-  const token = localStorage.getItem("token");
+  const token = getAuthToken("admin");
 
   if (!token) {
     return <Navigate to="/admin/login" replace />;
   }
 
   const payload = decodeJwtPayload(token);
-  if (!payload) {
-    return <Navigate to="/admin/login" replace />;
-  }
-
-  if (payload.role === "guardian") {
-    return <Navigate to="/guardian" replace />;
-  }
-
-  // If a Super Admin enters /admin/*, seamlessly redirect to /superadmin/*
-  if (payload.role === "superadmin") {
-    return <Navigate to="/superadmin/dashboard" replace />;
-  }
-
-  if (payload.role !== "admin") {
+  if (!payload || payload.role !== "admin") {
+    clearAuthSession("admin");
     return <Navigate to="/admin/login" replace />;
   }
 
@@ -134,18 +157,17 @@ function HospitalAdminProtectedRoute({ children }) {
 
 // ================= ROOT & FLAT URL SMART REDIRECTOR =================
 function RootRedirect() {
-  const token = localStorage.getItem("token");
-  const role = (localStorage.getItem("role") || "").toLowerCase();
+  const activePortal = getPreferredActivePortal();
 
-  if (!token) {
+  if (!activePortal) {
     return <Navigate to="/admin/login" replace />;
   }
 
-  if (role === "superadmin") {
+  if (activePortal === "superadmin") {
     return <Navigate to="/superadmin/dashboard" replace />;
   }
 
-  if (role === "guardian") {
+  if (activePortal === "guardian") {
     return <Navigate to="/guardian" replace />;
   }
 
@@ -153,18 +175,17 @@ function RootRedirect() {
 }
 
 function LegacyRoleRedirect({ subpath }) {
-  const token = localStorage.getItem("token");
-  const role = (localStorage.getItem("role") || "").toLowerCase();
+  const activePortal = getPreferredActivePortal();
 
-  if (!token) {
+  if (!activePortal) {
     return <Navigate to="/admin/login" replace />;
   }
 
-  if (role === "superadmin") {
+  if (activePortal === "superadmin") {
     return <Navigate to={`/superadmin/${subpath}`} replace />;
   }
 
-  if (role === "guardian") {
+  if (activePortal === "guardian") {
     return <Navigate to="/guardian" replace />;
   }
 
@@ -173,32 +194,15 @@ function LegacyRoleRedirect({ subpath }) {
 
 // ================= GUARDIAN ROUTE GUARD =================
 function GuardianProtectedRoute({ children }) {
-  const token = localStorage.getItem("token");
+  const token = getAuthToken("guardian");
 
   if (!token) {
     return <Navigate to="/guardian/login" replace />;
   }
 
   const payload = decodeJwtPayload(token);
-  if (!payload) {
-    localStorage.removeItem("token");
-    localStorage.removeItem("role");
-    localStorage.removeItem("user");
-    return <Navigate to="/guardian/login" replace />;
-  }
-
-  if (payload.role === "superadmin") {
-    return <Navigate to="/superadmin/dashboard" replace />;
-  }
-
-  if (payload.role === "admin") {
-    return <Navigate to="/admin/dashboard" replace />;
-  }
-
-  if (payload.role !== "guardian") {
-    localStorage.removeItem("token");
-    localStorage.removeItem("role");
-    localStorage.removeItem("user");
+  if (!payload || payload.role !== "guardian") {
+    clearAuthSession("guardian");
     return <Navigate to="/guardian/login" replace />;
   }
 
@@ -208,6 +212,9 @@ function GuardianProtectedRoute({ children }) {
 function App() {
   return (
     <BrowserRouter>
+      {/* Dynamic per-portal favicon & browser tab title */}
+      <PortalBranding />
+
       {/* Global Notification Container */}
       <ToastContainer />
 

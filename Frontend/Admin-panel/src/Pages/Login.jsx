@@ -27,6 +27,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
 import api from "../Api/axios";
 import config from "../config";
+import { setAuthSession } from "../Utils/authStorage";
 
 // ═════════════════════════════════════════════════════════════════════════════
 // GOOGLE LOGO SVG COMPONENT
@@ -486,17 +487,15 @@ const MediktoLogin = () => {
         return;
       }
 
-      localStorage.setItem("token", token);
-      localStorage.setItem("role", "superadmin");
-
-      localStorage.setItem(
-        "user",
-        JSON.stringify({
+      setAuthSession("superadmin", {
+        token,
+        role: "superadmin",
+        user: {
           role: "superadmin",
           name: payload.name || "Super Administrator",
           email: payload.email || "",
-        })
-      );
+        },
+      });
 
       navigate("/superadmin/dashboard", { replace: true });
     }
@@ -566,9 +565,11 @@ const MediktoLogin = () => {
       }
 
       const { token, user, mustChangePassword } = response.data;
-      localStorage.setItem("token", token);
-      localStorage.setItem("role", user.role || "admin");
-      localStorage.setItem("user", JSON.stringify(user));
+      setAuthSession("admin", {
+        token,
+        role: user.role || "admin",
+        user,
+      });
       if (rememberMe) localStorage.setItem("rememberEmail", email);
       else localStorage.removeItem("rememberEmail");
       navigate(mustChangePassword ? "/admin/settings" : "/admin/dashboard");
@@ -674,9 +675,11 @@ const MediktoLogin = () => {
 
     const { token, user, mustChangePassword } = res.data;
 
-    localStorage.setItem("token", token);
-    localStorage.setItem("role", "guardian");
-    localStorage.setItem("user", JSON.stringify(user));
+    setAuthSession("guardian", {
+      token,
+      role: "guardian",
+      user,
+    });
 
     if (mustChangePassword) {
       navigate("/guardian/change-password");
@@ -712,9 +715,12 @@ const MediktoLogin = () => {
 
       const res = await api.post(endpoint, payload);
       const { token, user, mustChangePassword } = res.data;
-      localStorage.setItem("token", token);
-      localStorage.setItem("role", user.role || mfaChallenge.role);
-      localStorage.setItem("user", JSON.stringify(user));
+      const targetPortal = mfaChallenge.role === "guardian" ? "guardian" : "admin";
+      setAuthSession(targetPortal, {
+        token,
+        role: user.role || mfaChallenge.role,
+        user,
+      });
       setMfaChallenge(null);
 
       if (mfaChallenge.role === "guardian") {
@@ -879,15 +885,14 @@ const MediktoLogin = () => {
                                 setApiError("Access Denied: The provided token does not belong to an authorized Super Administrator.");
                                 return;
                               }
-                              localStorage.setItem("token", extractedToken);
-                              localStorage.setItem("role", "superadmin");
-                              localStorage.setItem(
-                                "user",
-                                JSON.stringify({
+                              setAuthSession("superadmin", {
+                                token: extractedToken,
+                                role: "superadmin",
+                                user: {
                                   role: "superadmin",
                                   name: payload.name || "Super Administrator",
-                                })
-                              );
+                                },
+                              });
                               navigate("/superadmin/dashboard", { replace: true });
                             }
                           }}

@@ -16,9 +16,12 @@ import {
   ShieldCheck,
   User,
   X,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
+import { getPortalFromPath, getAuthRole } from "../Utils/authStorage";
 
 const superAdminMenu = [
   {
@@ -40,36 +43,6 @@ const superAdminMenu = [
     icon: Users,
     label: "Patients",
     path: "/superadmin/patients",
-  },
-  {
-    icon: Pill,
-    label: "Medications",
-    path: "/superadmin/medications",
-  },
-  {
-    icon: Calendar,
-    label: "Schedule",
-    path: "/superadmin/today-schedule",
-  },
-  {
-    icon: FileText,
-    label: "Prescriptions",
-    path: "/superadmin/prescriptions",
-  },
-  {
-    icon: ClipboardList,
-    label: "Reports",
-    path: "/superadmin/reports",
-  },
-  {
-    icon: HeartPulse,
-    label: "Vitals",
-    path: "/superadmin/vitals",
-  },
-  {
-    icon: CheckCircle2,
-    label: "Compliance",
-    path: "/superadmin/compliance",
   },
   {
     icon: Trash2,
@@ -154,8 +127,14 @@ const guardianMenu = [
   },
 ];
 
-export default function Sidebar({ isOpen = false, onClose = () => {} }) {
-  const role = localStorage.getItem("role");
+export default function Sidebar({
+  isOpen = false,
+  onClose = () => {},
+  collapsed = false,
+  onToggleCollapse = () => {},
+}) {
+  const location = useLocation();
+  const role = getPortalFromPath(location.pathname) || getAuthRole();
 
   const menuItems =
     role === "superadmin"
@@ -178,14 +157,29 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
       {/* SIDEBAR CONTAINER */}
       <aside
         className={`
-          w-[270px] md:w-[260px] h-screen bg-white border-r border-gray-200 flex flex-col px-4 py-5 fixed left-0 top-0 z-50
-          transition-transform duration-200 ease-in-out
+          w-[270px] ${collapsed ? "md:w-[78px]" : "md:w-[260px]"} h-screen bg-white border-r border-gray-200 flex flex-col ${collapsed ? "md:px-2.5 px-4" : "px-4"} py-5 fixed left-0 top-0 z-50
+          transition-all duration-200 ease-in-out
           ${isOpen ? "translate-x-0 shadow-2xl md:shadow-none" : "-translate-x-full md:translate-x-0"}
         `}
       >
+        {/* DESKTOP SLIDE / COLLAPSE BUTTON (>) */}
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className="hidden md:flex items-center justify-center w-7 h-7 rounded-full bg-white border border-gray-200 shadow-sm text-gray-500 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50/60 transition-all absolute -right-3.5 top-7 z-50 cursor-pointer"
+        >
+          {collapsed ? (
+            <ChevronRight className="w-4 h-4" />
+          ) : (
+            <ChevronLeft className="w-4 h-4" />
+          )}
+        </button>
+
         {/* LOGO & CLOSE BUTTON */}
-        <div className="flex items-center justify-between px-2 mb-6 sm:mb-8">
-          <div className="flex items-center gap-3">
+        <div className={`flex items-center ${collapsed ? "md:justify-center justify-between px-0" : "justify-between px-2"} mb-6 sm:mb-8`}>
+          <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-black flex items-center justify-center shadow-xs flex-shrink-0">
               <img
                 src="/medikto_icon.png"
@@ -194,12 +188,12 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
               />
             </div>
 
-            <div>
-              <h1 className="text-xl font-bold text-blue-600 tracking-tight leading-none">
+            <div className={`${collapsed ? "md:hidden" : "block"} min-w-0`}>
+              <h1 className="text-xl font-bold text-blue-600 tracking-tight leading-none truncate">
                 Medikto
               </h1>
 
-              <p className="text-[11px] font-semibold text-gray-500 mt-1 uppercase tracking-wider">
+              <p className="text-[11px] font-semibold text-gray-500 mt-1 uppercase tracking-wider truncate">
                 {role === "guardian"
                   ? "Guardian Portal"
                   : role === "superadmin"
@@ -220,7 +214,7 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
         </div>
 
         {/* MENU LINKS */}
-        <nav className="flex-1 flex flex-col gap-1.5 overflow-y-auto scrollbar-hide pr-1">
+        <nav className="flex-1 flex flex-col gap-1.5 overflow-y-auto scrollbar-hide pr-0.5">
           {menuItems.map((item, index) => {
             const Icon = item.icon;
 
@@ -229,8 +223,9 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
                 key={index}
                 to={item.path}
                 onClick={onClose}
+                title={collapsed ? item.label : undefined}
                 className={({ isActive }) =>
-                  `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all relative
+                  `flex items-center ${collapsed ? "md:justify-center md:px-2 px-3.5" : "px-3.5"} gap-3 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all relative
                   ${
                     isActive
                       ? "bg-blue-50 text-blue-600 shadow-xs"
@@ -240,9 +235,9 @@ export default function Sidebar({ isOpen = false, onClose = () => {} }) {
               >
                 {({ isActive }) => (
                   <>
-                    <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${isActive ? "text-blue-600" : "text-gray-400"}`} />
+                    <Icon className={`w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0 ${isActive ? "text-blue-600" : "text-gray-400"}`} />
 
-                    <span className="truncate">{item.label}</span>
+                    <span className={`truncate ${collapsed ? "md:hidden" : "inline"}`}>{item.label}</span>
 
                     {isActive && (
                       <div className="absolute right-0 top-2 bottom-2 w-1 rounded-full bg-blue-600" />

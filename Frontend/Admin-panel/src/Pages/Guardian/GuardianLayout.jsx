@@ -23,6 +23,7 @@ import {
   useGuardianPatient,
 } from "./GuardianPatientContext";
 import api from "../../Api/axios";
+import { getAuthUser, clearAuthSession } from "../../Utils/authStorage";
 
 function GuardianLayoutInner({ children }) {
   const navigate = useNavigate();
@@ -37,14 +38,7 @@ function GuardianLayoutInner({ children }) {
     loadingPatients,
   } = useGuardianPatient();
 
-  const [guardianUser, setGuardianUser] = useState(() => {
-    try {
-      const stored = localStorage.getItem("user");
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [guardianUser, setGuardianUser] = useState(() => getAuthUser("guardian"));
 
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -64,9 +58,7 @@ function GuardianLayoutInner({ children }) {
     } catch (err) {
       console.warn("Guardian backend logout failed:", err?.message);
     }
-    localStorage.removeItem("token");
-    localStorage.removeItem("role");
-    localStorage.removeItem("user");
+    clearAuthSession("guardian");
     sessionStorage.removeItem("guardian_selected_patient_id");
     navigate("/guardian/login", { replace: true });
   };

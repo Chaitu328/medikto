@@ -14,8 +14,15 @@
   } from "lucide-react";
 
   import { useEffect, useMemo, useRef, useState } from "react";
-  import { useNavigate } from "react-router-dom";
+  import { useNavigate, useLocation } from "react-router-dom";
   import api from "../Api/axios";
+  import {
+    getPortalFromPath,
+    getAuthUser,
+    getAuthRole,
+    clearAuthSession,
+    getPortalUserStorageKey,
+  } from "../Utils/authStorage";
 
   export default function Header({
     patients = [],
@@ -25,36 +32,33 @@
     onToggleSidebar = () => {},
   }) {
     const navigate = useNavigate();
+    const location = useLocation();
+    const activePortal = getPortalFromPath(location.pathname) || "admin";
 
     // ═══════════════════════════════════════════════════════════════════════════
-    // DYNAMIC USER STATE
+    // DYNAMIC USER STATE (Portal-Isolated)
     // ═══════════════════════════════════════════════════════════════════════════
-    const [user, setUser] = useState(() => {
-      try {
-        const stored = localStorage.getItem("user");
-        return stored ? JSON.parse(stored) : null;
-      } catch {
-        return null;
-      }
-    });
+    const [user, setUser] = useState(() => getAuthUser(activePortal));
 
-    // Listen for storage changes (login from another tab)
     useEffect(() => {
-      const handleStorage = () => {
-        try {
-          const stored = localStorage.getItem("user");
-          setUser(stored ? JSON.parse(stored) : null);
-        } catch {
-          setUser(null);
+      setUser(getAuthUser(activePortal));
+    }, [activePortal]);
+
+    // Listen for storage changes only for this portal's key
+    useEffect(() => {
+      const userStorageKey = getPortalUserStorageKey(activePortal);
+      const handleStorage = (e) => {
+        if (!e.key || e.key === userStorageKey) {
+          setUser(getAuthUser(activePortal));
         }
       };
       window.addEventListener("storage", handleStorage);
       return () => window.removeEventListener("storage", handleStorage);
-    }, []);
+    }, [activePortal]);
 
-    // Use prop user if provided, otherwise fall back to localStorage
+    // Use prop user if provided, otherwise fall back to portal-scoped auth storage
     const currentUser = propUser || user || {};
-    const userRole = currentUser?.role || localStorage.getItem("role") || "";
+    const userRole = currentUser?.role || getAuthRole(activePortal) || activePortal;
 
     // ═══════════════════════════════════════════════════════════════════════════
     // DYNAMIC PROFILE DATA BASED ON ROLE
@@ -97,6 +101,7 @@
             showHelp: true,
           };
 
+        case "admin":
         case "hospital_admin":
         case "hospitaladmin":
           return {
@@ -203,7 +208,7 @@
     // ================= COMPLETE LOGOUT =================
 
   const handleLogout = async () => {
-    const role = localStorage.getItem("role");
+    const portal = activePortal;
 
     try {
       await api.post("/auth/logout");
@@ -211,17 +216,17 @@
       console.warn("Backend logout failed:", e.message);
     }
 
-    localStorage.clear();
-    sessionStorage.clear();
+    // Clear ONLY this portal's session so other open portals (e.g. Super Admin / Admin) stay logged in
+    clearAuthSession(portal);
 
     setUser(null);
     setShowProfileMenu(false);
     setShowNotifications(false);
     setShowHelp(false);
 
-    if (role === "superadmin") {
+    if (portal === "superadmin") {
       navigate("/superadmin/login", { replace: true });
-    } else if (role === "guardian") {
+    } else if (portal === "guardian") {
       navigate("/guardian/login", { replace: true });
     } else {
       navigate("/admin/login", { replace: true });
@@ -289,6 +294,7 @@
         case "superadmin":
         case "super_admin":
           return ["Platform Dashboard", "User Management Guide", "System Settings", "Contact Engineering"];
+        case "admin":
         case "hospital_admin":
         case "hospitaladmin":
           return ["Hospital Dashboard", "Patient Management", "Staff Guide", "Contact Support"];
@@ -662,7 +668,7 @@
 
                   {profile.showSettings && (
     <button
-      onClick={() => navigate("/settings")}
+      onClick={() => navigate(`/${activePortal}/settings`)}
       className="w-full px-5 py-3 flex items-center gap-3 hover:bg-gray-50 text-sm text-gray-700 transition"
     >
       <Settings className="w-4 h-4" />

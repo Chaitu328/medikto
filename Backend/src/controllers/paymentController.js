@@ -129,14 +129,45 @@ exports.verifyPayment = async (req, res) => {
       if (user) {
         const now = new Date();
         const subscriptionEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 days active
+        const paidAmountInr = PLAN_PRICING.premium?.payableAmount || 199;
+        const existingDetails = user.subscriptionDetails?.toObject
+          ? user.subscriptionDetails.toObject()
+          : (user.subscriptionDetails || {});
+        const existingHistory = Array.isArray(existingDetails.paymentHistory)
+          ? existingDetails.paymentHistory
+          : [];
+        const alreadyRecorded = existingHistory.some(
+          (p) => p.paymentId === actualPaymentId
+        );
+        const updatedTotalPaid = alreadyRecorded
+          ? (existingDetails.totalAmountPaid || 0)
+          : (existingDetails.totalAmountPaid || 0) + paidAmountInr;
+        const updatedHistory = alreadyRecorded
+          ? existingHistory
+          : [
+              ...existingHistory,
+              {
+                orderId: actualOrderId,
+                paymentId: actualPaymentId,
+                amount: paidAmountInr,
+                currency: "INR",
+                paidAt: now
+              }
+            ];
 
         user.subscription = plan;
         user.subscriptionDetails = {
+          ...existingDetails,
           plan: plan,
           status: "active",
           subscriptionStart: now,
           subscriptionEnd: subscriptionEnd,
-          trialUsed: user.subscriptionDetails?.trialUsed || false
+          trialUsed: existingDetails.trialUsed || false,
+          grantType: "razorpay",
+          totalAmountPaid: updatedTotalPaid,
+          lastPaymentAmount: paidAmountInr,
+          lastPaymentAt: now,
+          paymentHistory: updatedHistory
         };
 
         await user.save();
@@ -150,7 +181,8 @@ exports.verifyPayment = async (req, res) => {
             plan: user.subscription,
             status: user.subscriptionDetails.status,
             subscriptionStart: user.subscriptionDetails.subscriptionStart,
-            subscriptionEnd: user.subscriptionDetails.subscriptionEnd
+            subscriptionEnd: user.subscriptionDetails.subscriptionEnd,
+            totalAmountPaid: user.subscriptionDetails.totalAmountPaid
           }
         });
       }

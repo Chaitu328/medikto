@@ -91,6 +91,17 @@ exports.getAllUsers = async (req, res) => {
       }
     }
 
+    // Precompute guardian count per patient so User Management drawer shows accurate counts
+    const guardianCountMap = {};
+    for (const u of users) {
+      if (u.role === "guardian" && Array.isArray(u.guardianFor)) {
+        for (const pId of u.guardianFor) {
+          const key = pId?.toString();
+          if (key) guardianCountMap[key] = (guardianCountMap[key] || 0) + 1;
+        }
+      }
+    }
+
     // Convert users to plain JS objects so we can add custom properties
     const usersJson = [];
     const HospitalLinkOTP = require("../models/hospitalLinkOtpModel");
@@ -115,7 +126,12 @@ exports.getAllUsers = async (req, res) => {
         grantType: u.subscriptionDetails?.grantType,
         grantedAt: u.subscriptionDetails?.grantedAt,
         durationDays: u.subscriptionDetails?.durationDays,
+        totalAmountPaid: u.subscriptionDetails?.totalAmountPaid || 0,
+        lastPaymentAmount: u.subscriptionDetails?.lastPaymentAmount || 0,
+        lastPaymentAt: u.subscriptionDetails?.lastPaymentAt || null,
       };
+      uObj.guardianCount = guardianCountMap[u._id.toString()] || 0;
+      uObj.patientCount = Array.isArray(u.guardianFor) ? u.guardianFor.length : 0;
       if (hospitalId && uObj.phone) {
         // Find if there is an active OTP for this patient & hospital
         const linkOtp = await HospitalLinkOTP.findOne({

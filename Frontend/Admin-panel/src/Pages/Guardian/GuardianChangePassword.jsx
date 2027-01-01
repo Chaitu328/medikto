@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Lock, KeyRound, CheckCircle2, AlertCircle, ArrowRight, ShieldCheck } from "lucide-react";
 import api from "../../Api/axios";
+import { getAuthUser, updateAuthToken, updateAuthUser } from "../../Utils/authStorage";
 
 export default function GuardianChangePassword() {
   const navigate = useNavigate();
@@ -50,15 +51,15 @@ export default function GuardianChangePassword() {
 
       if (res.data?.success !== false) {
         if (res.data?.token) {
-          localStorage.setItem("token", res.data.token);
+          updateAuthToken(res.data.token, "guardian");
         }
         setSuccess(true);
         // Update local user object
         try {
-          const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+          const storedUser = getAuthUser("guardian") || {};
           storedUser.mustChangePassword = false;
           storedUser.isFirstLogin = false;
-          localStorage.setItem("user", JSON.stringify(storedUser));
+          updateAuthUser(storedUser, "guardian");
         } catch (e) {
           console.error("Failed to update stored user:", e);
         }

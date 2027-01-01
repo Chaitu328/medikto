@@ -102,7 +102,19 @@ const userSchema = new mongoose.Schema({
     grantType: { type: String, default: null },
     durationDays: { type: Number },
     revokedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
-    revokedAt: { type: Date }
+    revokedAt: { type: Date },
+    totalAmountPaid: { type: Number, default: 0 },
+    lastPaymentAmount: { type: Number, default: 0 },
+    lastPaymentAt: { type: Date },
+    paymentHistory: [
+      {
+        orderId: String,
+        paymentId: String,
+        amount: Number,
+        currency: { type: String, default: "INR" },
+        paidAt: { type: Date, default: Date.now }
+      }
+    ]
   },
   familyMembers: [
     {

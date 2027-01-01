@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import api from "../../Api/axios";
+import { getAuthUser } from "../../Utils/authStorage";
 
 const GuardianPatientContext = createContext(null);
 
@@ -35,9 +36,9 @@ export function GuardianPatientProvider({ children }) {
           sessionStorage.setItem("guardian_selected_patient_id", list[0]._id);
         }
       } else {
-        // Fallback check from user profile in localStorage
+        // Fallback check from user profile in guardian auth storage
         try {
-          const storedUser = JSON.parse(localStorage.getItem("user") || "{}");
+          const storedUser = getAuthUser("guardian") || {};
           if (Array.isArray(storedUser.guardianFor) && storedUser.guardianFor.length > 0) {
             const first = storedUser.guardianFor[0];
             const pId = typeof first === "object" ? first._id : first;

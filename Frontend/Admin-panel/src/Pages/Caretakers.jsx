@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import api from "../Api/axios.js";
 import { notify } from "../Components/Notification";
 import { normalizeApiError } from "../Utils/apiErrorHandler";
+import { getAuthRole } from "../Utils/authStorage";
 import {
   Search,
   RefreshCcw,
@@ -775,7 +776,7 @@ const EmptyState = ({ onInvite, isSuperAdmin }) => (
 // MAIN COMPONENT
 // ═════════════════════════════════════════════════════════════════════════════
 const GuardiansManagement = () => {
-  const currentRole = (localStorage.getItem("role") || "").toLowerCase();
+  const currentRole = (getAuthRole() || "").toLowerCase();
   const isSuperAdmin = currentRole === "superadmin";
 
   const [caretakers, setCaretakers] = useState([]);

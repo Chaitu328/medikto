@@ -327,7 +327,7 @@ exports.sendLinkOTP = async (req, res) => {
       });
     }
 
-    const { phone } = req.body;
+    const { phone, hospitalId: requestedHospitalId, replaceExisting = false } = req.body;
 
     if (!phone) {
       return res.status(400).json({ message: "Patient phone number is required" });
@@ -339,9 +339,18 @@ exports.sendLinkOTP = async (req, res) => {
       return res.status(404).json({ message: "Patient not registered on Medikto. Ask patient to register in the app first." });
     }
 
-    // 3. Identify Hospital from Admin
+    // 3. Identify Hospital from Admin (or selected hospitalId when Super Admin)
     let hospitalId;
-    if (req.user.id === "123456") {
+    if (req.user.role === "superadmin") {
+      if (!requestedHospitalId || !mongoose.Types.ObjectId.isValid(requestedHospitalId)) {
+        return res.status(400).json({ message: "Please select a valid hospital." });
+      }
+      const selectedHospital = await Hospital.findById(requestedHospitalId);
+      if (!selectedHospital) {
+        return res.status(404).json({ message: "Selected hospital not found." });
+      }
+      hospitalId = selectedHospital._id;
+    } else if (req.user.id === "123456") {
       // Demo Hospital for dummy admin
       let dummyHosp = await Hospital.findOne({ name: "Demo Hospital" });
       if (!dummyHosp) {
@@ -382,8 +391,13 @@ exports.sendLinkOTP = async (req, res) => {
     });
 
     // 6. Trigger Firebase push notification alert to the patient
-    const notifTitle = "🏥 Hospital Connection Request";
-    const notifBody = `${hospitalName} is requesting to connect with your Medikto profile. Share verification code ${otp} with your clinic staff to authorize.`;
+    const isReassign = req.user.role === "superadmin" && Boolean(replaceExisting);
+    const notifTitle = isReassign
+      ? "🏥 Hospital Change Request"
+      : "🏥 Hospital Connection Request";
+    const notifBody = isReassign
+      ? `${hospitalName} is requesting to become your linked Medikto clinic. Share verification code ${otp} to authorize the change.`
+      : `${hospitalName} is requesting to connect with your Medikto profile. Share verification code ${otp} with your clinic staff to authorize.`;
 
     try {
       await sendPushNotification(
@@ -436,15 +450,24 @@ exports.verifyAndLink = async (req, res) => {
       });
     }
 
-    const { phone, otp } = req.body;
+    const { phone, otp, hospitalId: requestedHospitalId, replaceExisting = false } = req.body;
 
     if (!phone || !otp) {
       return res.status(400).json({ message: "Phone and OTP are required" });
     }
 
-    // 2. Identify Hospital from Admin
+    // 2. Identify Hospital from Admin (or selected hospitalId when Super Admin)
     let hospitalId;
-    if (req.user.id === "123456") {
+    if (req.user.role === "superadmin") {
+      if (!requestedHospitalId || !mongoose.Types.ObjectId.isValid(requestedHospitalId)) {
+        return res.status(400).json({ message: "Please select a valid hospital." });
+      }
+      const selectedHospital = await Hospital.findById(requestedHospitalId);
+      if (!selectedHospital) {
+        return res.status(404).json({ message: "Selected hospital not found." });
+      }
+      hospitalId = selectedHospital._id;
+    } else if (req.user.id === "123456") {
       const dummyHosp = await Hospital.findOne({ name: "Demo Hospital" });
       if (!dummyHosp) {
         return res.status(404).json({ message: "Demo Hospital not found. Send OTP first." });
@@ -482,24 +505,38 @@ exports.verifyAndLink = async (req, res) => {
       return res.status(400).json({ message: "Invalid verification code. Please check and try again." });
     }
 
-    // 6. Connect Patient
+    // 6. Connect or Reassign Patient
     const patient = await User.findOne({ phone, role: "patient" });
     if (!patient) {
       return res.status(404).json({ message: "Patient not found" });
     }
 
-    if (!patient.hospitals.includes(hospitalId)) {
-      patient.hospitals.push(hospitalId);
+    const isReassign = req.user.role === "superadmin" && Boolean(replaceExisting);
+    if (isReassign) {
+      patient.hospitals = [hospitalId];
+      patient.hospital = hospitalId;
       await patient.save();
+    } else {
+      const alreadyLinked = (patient.hospitals || []).some(
+        (id) => id.toString() === hospitalId.toString()
+      );
+      if (!alreadyLinked) {
+        patient.hospitals.push(hospitalId);
+        await patient.save();
+      }
     }
 
     // Fetch hospital details for name lookup
     const hospital = await Hospital.findById(hospitalId);
     const hospitalName = hospital ? hospital.name : "Hospital";
 
-    // 7. Trigger push notification to the patient confirming successful link
-    const successTitle = "🔗 Hospital Connected Successfully";
-    const successBody = `Your Medikto profile is now linked with ${hospitalName}. Your clinical team can now securely monitor your care schedule.`;
+    // 7. Trigger push notification to the patient confirming successful link/reassignment
+    const successTitle = isReassign
+      ? "🔄 Hospital Updated Successfully"
+      : "🔗 Hospital Connected Successfully";
+    const successBody = isReassign
+      ? `Your Medikto profile has been reassigned to ${hospitalName}. Your new clinical team can now monitor your care schedule.`
+      : `Your Medikto profile is now linked with ${hospitalName}. Your clinical team can now securely monitor your care schedule.`;
 
     try {
       await sendPushNotification(
@@ -547,7 +584,9 @@ exports.verifyAndLink = async (req, res) => {
 
     res.json({
       success: true,
-      message: `Patient linked to ${hospitalName} successfully`,
+      message: isReassign
+        ? `Patient reassigned to ${hospitalName} successfully`
+        : `Patient linked to ${hospitalName} successfully`,
       hospitalName,
       patient: {
         _id: patient._id,
@@ -691,10 +730,16 @@ exports.getHospitals = async (req, res) => {
       return res.status(403).json({ message: "Unauthorized access to hospitals list" });
     }
 
-    // 2. Fetch all hospitals with admin details
-    const hospitals = await Hospital.find()
-      .populate("adminId", "firstName phone email role")
-      .sort({ createdAt: -1 });
+    const isStaff = ["superadmin", "admin"].includes(req.user?.role);
+
+    // 2. Staff get full hospital records with admin details; patients/guardians get safe public directory fields only
+    const hospitals = isStaff
+      ? await Hospital.find()
+          .populate("adminId", "firstName phone email role")
+          .sort({ createdAt: -1 })
+      : await Hospital.find({ status: { $ne: "inactive" } })
+          .select("_id name address phone status")
+          .sort({ name: 1 });
 
     res.json({
       success: true,

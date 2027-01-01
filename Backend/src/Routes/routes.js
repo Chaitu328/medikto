@@ -299,7 +299,7 @@
 
   // ================= SUPER ADMIN HOSPITAL MANAGEMENT =================
   router.post("/hospitals/create-with-admin", auth, auth.requireSuperAdmin, sensitiveActionLimiter, createHospitalWithAdmin);
-  router.get("/hospitals", auth, auth.requireAdminOrSuperAdmin, getHospitals);
+  router.get("/hospitals", auth, getHospitals);
   router.get("/hospitals/:id", auth, auth.requireAdminOrSuperAdmin, getHospitalById);
   router.put("/hospitals/:id", auth, auth.requireSuperAdmin, updateHospital);
   router.patch("/hospitals/:id/status", auth, auth.requireSuperAdmin, updateHospitalStatus);
